@@ -1,0 +1,74 @@
+{
+  "format": "examtracker.weekly-plan",
+  "version": 1,
+  "week_start": "2026-12-07",
+  "level": "i+1",
+  "daily_minutes": 270,
+  "study_days": 6,
+  "notes": "Seed'deki ilk hafta planından türetildi: AGS video dersleri + ertesi gün aynı dersten soru, YDS için geçmiş sınav çözümü. Pazar dinlenme/tekrar.",
+  "resources": [
+    {
+      "subject": "Tarih",
+      "name": "MEB AGS Tarih Soru Bankası Çözümlü",
+      "type": "soru_bankasi",
+      "total_questions": 1400,
+      "already_solved": 0
+    },
+    {
+      "subject": "Eğitim Bilimleri ve Türk Milli Eğitim Sistemi",
+      "name": "MEB-AGS Eğitim Bilimleri ve Türk Milli Eğitim Sistemi Soru Bankası Çözümlü",
+      "type": "soru_bankasi",
+      "total_questions": 1800
+    },
+    {
+      "subject": "Mevzuat Bilgisi",
+      "name": "MEB-AGS Mevzuat Bilgisi Soru Bankası Çözümlü",
+      "type": "soru_bankasi",
+      "total_questions": 900
+    },
+    {
+      "subject": "Türkiye Coğrafyası",
+      "name": "MEB AGS Türkiye Coğrafyası Soru Bankası Çözümlü",
+      "type": "soru_bankasi",
+      "total_questions": 1100
+    },
+    {
+      "subject": "Sayısal Yetenek",
+      "name": "MEB AGS Sayısal Yetenek Soru Bankası Çözümlü",
+      "type": "soru_bankasi",
+      "total_questions": 1500
+    },
+    {
+      "subject": "Sözel Yetenek",
+      "name": "MEB AGS Sözel Yetenek Soru Bankası Çözümlü",
+      "type": "soru_bankasi",
+      "total_questions": 1200
+    },
+    {
+      "subject": "YDS/YÖKDİL Genel",
+      "exam": "YDS",
+      "name": "Geçmiş YDS Sınavları",
+      "type": "deneme",
+      "total_questions": 800
+    }
+  ],
+  "videos": [
+    { "date": "2026-12-07", "subject": "Eğitim Bilimleri ve Türk Milli Eğitim Sistemi", "resource": "MEB-AGS Eğitim Bilimleri ve Türk Milli Eğitim Sistemi Video Ders Notları", "count": 3 },
+    { "date": "2026-12-07", "subject": "Mevzuat Bilgisi", "resource": "MEB-AGS Mevzuat Bilgisi Video Ders Notları", "count": 3 },
+    { "date": "2026-12-09", "subject": "Tarih", "resource": "MEB AGS Tarih Video Ders Notları", "count": 3 },
+    { "date": "2026-12-09", "subject": "Türkiye Coğrafyası", "resource": "MEB AGS Türkiye Coğrafyası Video Ders Notları", "count": 3 },
+    { "date": "2026-12-10", "subject": "Sayısal Yetenek", "resource": "MEB AGS Sayısal Yetenek Video Ders Notları", "count": 3 },
+    { "date": "2026-12-12", "subject": "Sözel Yetenek", "resource": "MEB AGS Sözel Yetenek Video Ders Notları", "count": 3 }
+  ],
+  "questions": [
+    { "date": "2026-12-08", "subject": "Eğitim Bilimleri ve Türk Milli Eğitim Sistemi", "target": 40, "source": "MEB-AGS Eğitim Bilimleri ve Türk Milli Eğitim Sistemi Soru Bankası Çözümlü", "topic": "Pazartesi izlenen konular" },
+    { "date": "2026-12-08", "subject": "Mevzuat Bilgisi", "target": 30, "source": "MEB-AGS Mevzuat Bilgisi Soru Bankası Çözümlü", "topic": "Pazartesi izlenen konular" },
+    { "date": "2026-12-08", "subject": "YDS/YÖKDİL Genel", "exam": "YDS", "target": 40, "source": "Geçmiş YDS Sınavları", "topic": "Soru çözümü" },
+    { "date": "2026-12-10", "subject": "Tarih", "target": 40, "source": "MEB AGS Tarih Soru Bankası Çözümlü", "topic": "Çarşamba izlenen konular" },
+    { "date": "2026-12-10", "subject": "Türkiye Coğrafyası", "target": 30, "source": "MEB AGS Türkiye Coğrafyası Soru Bankası Çözümlü", "topic": "Çarşamba izlenen konular" },
+    { "date": "2026-12-11", "subject": "Sayısal Yetenek", "target": 50, "source": "MEB AGS Sayısal Yetenek Soru Bankası Çözümlü", "topic": "Karma soru (Matematik + Sayısal)" },
+    { "date": "2026-12-11", "subject": "YDS/YÖKDİL Genel", "exam": "YDS", "target": 80, "source": "Geçmiş YDS Sınavları", "topic": "Haftalık deneme + değerlendirme" },
+    { "date": "2026-12-12", "subject": "Sözel Yetenek", "target": 40, "source": "MEB AGS Sözel Yetenek Soru Bankası Çözümlü", "topic": "Paragraf" },
+    { "date": "2026-12-07", "period": "week", "subject": "Tarih", "target": 120, "topic": "Haftalık genel tekrar (karışık)" }
+  ]
+}
