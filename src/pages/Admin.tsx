@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
 import { createClient, FunctionsHttpError } from '@supabase/supabase-js'
 import Swal from 'sweetalert2'
-import { Users, UserPlus, LogIn, XCircle, ShieldCheck, KeyRound, Eye, X, CalendarDays, ListChecks } from 'lucide-react'
+import { Users, UserPlus, LogIn, XCircle, ShieldCheck, KeyRound, Eye, X, CalendarDays, ListChecks, FileJson } from 'lucide-react'
 import './Admin.css'
 import { profileNameLabel } from '../lib/profileName'
 import { useNavigate } from 'react-router-dom'
@@ -240,6 +240,7 @@ export default function Admin() {
         </div>
         <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => navigate('/adhd-plan')} className="inline-flex items-center gap-2 rounded-xl border border-[#dce5ef] bg-white px-4 py-2 text-sm font-semibold text-[#2f6f6a]"><ListChecks size={17} /> DEHB Haftalık Plan</button>
+        <button type="button" onClick={() => navigate('/weekly-import')} className="inline-flex items-center gap-2 rounded-xl border border-[#dce5ef] bg-white px-4 py-2 text-sm font-semibold text-[#4269a8]"><FileJson size={17} /> Haftalık Plan Yükle</button>
         <button type="button" onClick={() => navigate('/monthly-plan')} className="inline-flex items-center gap-2 rounded-xl border border-[#dce5ef] bg-white px-4 py-2 text-sm font-semibold text-[#4269a8]"><CalendarDays size={17} /> Aylık Plan</button>
         </div>
         {impersonatedUserId && (

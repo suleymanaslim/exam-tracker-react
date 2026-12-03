@@ -8,7 +8,7 @@ import { Suspense, lazy, useState, useEffect, useRef } from 'react'
 import {
   LayoutDashboard, Calendar, CalendarDays, Timer, History,
   BarChart3, Settings, LogOut,
-  BookMarked, Award, PlayCircle, BookOpenCheck, ListChecks
+  BookMarked, Award, PlayCircle, BookOpenCheck, ListChecks, FileJson
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { preloadRoute } from '../lib/routes'
@@ -95,7 +95,7 @@ export default function AppLayout({ userId }: { userId: string }) {
   const [roleAccount, setRoleAccount] = useState<string | null>(null)
   const isAdmin = roleAccount === userId && storedIsAdmin
   // Only impersonation/admin routes need a role check before mounting their contents.
-  const contextReady = roleAccount === userId || (!impersonatedUserId && !requestedImpersonation && location.pathname !== '/admin' && location.pathname !== '/adhd-plan')
+  const contextReady = roleAccount === userId || (!impersonatedUserId && !requestedImpersonation && location.pathname !== '/admin' && location.pathname !== '/adhd-plan' && location.pathname !== '/weekly-import')
   const navPath = location.pathname === '/timed-mock-exam' ? '/study' : location.pathname
   const { plans: monthlyPlans } = useMonthlyPlanAccess()
   const canViewMonthlyPlan = isAdmin || monthlyPlans.length > 0
@@ -182,6 +182,7 @@ export default function AppLayout({ userId }: { userId: string }) {
           {navItems.map(item => <Link key={item.href} to={item.href} onMouseEnter={() => preloadRoute(item.href)} onFocus={() => preloadRoute(item.href)} title={item.label} aria-label={item.label} aria-current={navPath === item.href ? 'page' : undefined} className={`app-nav-link ${navPath === item.href ? 'is-active' : ''}`}><item.icon size={19} /><span className="app-nav-label">{item.label}</span></Link>)}
           {canViewMonthlyPlan && <Link to="/monthly-plan" title="Aylık Plan" aria-label="Aylık Plan" aria-current={location.pathname === '/monthly-plan' ? 'page' : undefined} className={`app-nav-link ${location.pathname === '/monthly-plan' ? 'is-active' : ''}`}><CalendarDays size={19} /><span className="app-nav-label">Aylık Plan</span></Link>}
           {isAdmin && <Link to="/adhd-plan" title="DEHB Haftalık Plan" aria-label="DEHB Haftalık Plan" aria-current={location.pathname === '/adhd-plan' ? 'page' : undefined} className={`app-nav-link ${location.pathname === '/adhd-plan' ? 'is-active' : ''}`}><ListChecks size={19} /><span className="app-nav-label">DEHB Planı</span></Link>}
+          {isAdmin && <Link to="/weekly-import" title="Haftalık Plan Yükle" aria-label="Haftalık Plan Yükle" aria-current={location.pathname === '/weekly-import' ? 'page' : undefined} className={`app-nav-link ${location.pathname === '/weekly-import' ? 'is-active' : ''}`}><FileJson size={19} /><span className="app-nav-label">Plan Yükle</span></Link>}
           {isAdmin && <Link to="/admin" title="Admin Paneli" aria-label="Admin Paneli" aria-current={location.pathname === '/admin' ? 'page' : undefined} className={`app-nav-link app-admin-link ${location.pathname === '/admin' ? 'is-active' : ''}`}><ShieldAlert size={19} /><span className="app-nav-label">Admin Paneli</span></Link>}
         </nav>
         <div className="app-sidebar-footer"><button onClick={handleLogout} title="Çıkış Yap" aria-label="Çıkış Yap" className="app-nav-link app-logout"><LogOut size={19} /><span className="app-nav-label">Çıkış Yap</span></button></div>

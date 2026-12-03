@@ -31,6 +31,7 @@ const loaders = {
   '/videos': () => import('../pages/VideoPlan'),
   '/questions': () => import('../pages/QuestionPlan'),
   '/adhd-plan': () => import('../pages/AdhdWeekPlan'),
+  '/weekly-import': () => import('../pages/WeeklyPlanImport'),
 }
 export const Dashboard = page(loaders['/'])
 export const Login = page(loaders['/login'])
@@ -46,6 +47,7 @@ export const Results = page(loaders['/results'])
 export const VideoPlan = page(loaders['/videos'])
 export const QuestionPlan = page(loaders['/questions'])
 export const AdhdWeekPlan = page(loaders['/adhd-plan'])
+export const WeeklyPlanImport = page(loaders['/weekly-import'])
 
 // Load code on navigation intent, without fetching any account data or mounting a page.
 export function preloadRoute(path: string) {
