@@ -39,7 +39,7 @@ export function buildDayPlanPreview(videos: VideoRow[], studies: StudyRow[], que
     return {
       id: `vpi_${v.id}`, kind: 'video' as const,
       name: v.resources?.subjects?.name || 'Video',
-      detail: `${cleanResource(v.resources?.name || 'Video')} · ${count} video${minutes ? ` · ≈${minutesText(minutes)}` : ''}`,
+      detail: `${cleanResource(v.resources?.name || 'Video')} · ${count} video${minutes ? ` · ${minutesText(minutes)}` : ''}`,
     }
   })
   const weeklyRows = studies.map(item => {
