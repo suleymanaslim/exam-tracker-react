@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, BookOpenCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ExternalLink, History, Video } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { MAX_DAY_OFFSET, dayPlanTitle, minutesText, shiftDayKey } from '../../lib/dayPlanPreview'
+import Swal from 'sweetalert2'
+import { MAX_DAY_OFFSET, dayPlanTitle, shiftDayKey } from '../../lib/dayPlanPreview'
 import { fetchDayPlanPreview } from '../../lib/dayPlanPreviewData'
 import type { DayPlanPreview, PreviewRow } from '../../lib/dayPlanPreview'
 import TaskAccordionGroup from './TaskAccordionGroup'
@@ -21,15 +22,21 @@ interface Props {
   subjectNames?: Map<string, string>
 }
 
-function PreviewItem({ row }: { row: PreviewRow }) {
+function PreviewItem({ row, onClick }: { row: PreviewRow; onClick: () => void }) {
   const Icon = row.kind === 'questions' ? BookOpenCheck : row.kind === 'video' ? Video : BookOpen
-  return <li className={`study-task-row is-preview flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 ${row.kind === 'questions' ? 'is-question' : ''}`}>
-    <Icon size={16} className="mt-0.5 shrink-0 study-task-icon" />
-    <span className="min-w-0 flex-1">
-      <span className="block text-[13px] font-medium leading-5">{row.name}</span>
-      <span className="mt-0.5 block text-[11px] leading-4 text-[var(--study-muted)]">{row.detail}</span>
-    </span>
+  return <li>
+    <button type="button" onClick={onClick} className={`study-task-row is-preview flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left ${row.kind === 'questions' ? 'is-question' : ''}`}>
+      <Icon size={16} className="mt-0.5 shrink-0 study-task-icon" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium leading-5">{row.name}</span>
+        <span className="mt-0.5 block text-[11px] leading-4 text-[var(--study-muted)]">{row.detail}</span>
+      </span>
+    </button>
   </li>
+}
+
+function warnNotToday() {
+  void Swal.fire({ icon: 'info', title: 'Yalnızca bugünün dersleri çalışılabilir', text: 'Bu görev ileri bir günün planında. Bugünün planına dönüp oradan bir görev seçebilirsin.', confirmButtonText: 'Tamam', confirmButtonColor: '#4269a8' })
 }
 
 function TaskButton({ task, selected, onClick }: { task: TaskRow; selected: boolean; onClick: () => void }) {
@@ -77,7 +84,7 @@ export default function TaskSidebar({ tasks, questions, selectedId, todayDuratio
       </div>
       {offset > 0 ? <>
         <div className="mx-5 mb-4 mt-3 flex items-center justify-between gap-3 border-b border-[var(--study-line)] pb-4">
-          <span className="flex items-center gap-1.5 text-xs text-[var(--study-muted)]"><CalendarDays size={13} /> {shown?.data?.plannedMinutes ? `Planlanan ≈${minutesText(shown.data.plannedMinutes)}` : 'Önizleme'}</span>
+          <span className="flex items-center gap-1.5 text-xs text-[var(--study-muted)]"><CalendarDays size={13} /> Önizleme</span>
           <button type="button" className="study-quiet-link rounded-md px-2 py-1 text-xs font-medium" onClick={() => setOffset(0)}>Bugüne dön</button>
         </div>
         <div className="study-task-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
@@ -87,7 +94,7 @@ export default function TaskSidebar({ tasks, questions, selectedId, todayDuratio
             {([['Video görevleri', shown.data.videos, <Video size={14} key="v" />], ['Haftalık görevler', shown.data.weekly, <CalendarDays size={14} key="w" />], ['Soru görevleri', shown.data.questions, <BookOpenCheck size={14} key="q" />]] as const)
               .filter(([, rows]) => rows.length > 0)
               .map(([label, rows, icon]) => <TaskAccordionGroup key={label} title={label} count={rows.length} icon={icon}>
-                <ul className="m-0 list-none p-0">{rows.map(row => <PreviewItem key={row.id} row={row} />)}</ul>
+                <ul className="m-0 list-none p-0">{rows.map(row => <PreviewItem key={row.id} row={row} onClick={warnNotToday} />)}</ul>
               </TaskAccordionGroup>)}
             {empty && <p className="px-2 pt-2 text-xs leading-5 text-[var(--study-muted)]">Bu gün için planlanmış görev yok.</p>}
             {!empty && <p className="px-2 pt-3 text-[11px] leading-4 text-[var(--study-muted)]">Önizleme: sayaç bugünün görevleriyle çalışır.</p>}
