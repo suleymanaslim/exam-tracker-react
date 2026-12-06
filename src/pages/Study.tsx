@@ -460,6 +460,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     return { subjects, resources, total }
   }, [todaySessions])
   const subjectsById = useMemo(() => new Map(subjects.map(subject => [subject.id, subject])), [subjects])
+  const subjectNames = useMemo(() => new Map(subjects.map(subject => [subject.id, subject.name])), [subjects])
   const taskRows = useMemo<TaskRow[]>(() => todayPlan.map(item => {
     const studied = item.resource_id ? todayTotals.resources.get(`${item.subject_id}|${item.resource_id}`) || 0 : todayTotals.subjects.get(item.subject_id) || 0
     const videoCount = item.video_count
@@ -496,7 +497,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
       {recovery && <div className="study-recovery-banner flex flex-wrap items-center justify-between gap-2" role="status"><span>Önceki oturumun onay bekliyor.</span><button type="button" className="study-utility" onClick={() => useTimerStore.setState({ recovery: { ...recovery } })}>Oturumu değerlendir</button></div>}
 
       <div className={`study-workspace ${(mockExam ? !!mockActive : isTimerActive) ? 'is-focus' : ''}`}>
-        <TaskSidebar key={`${userId}:${todayKey}`} tasks={taskRows} questions={questionRows} selectedId={questionPlanId || selectedTaskId} todayDuration={formatDuration(savedTodayMinutes)} busy={mockExam ? !!mockActive : isTimerActive} error={questionError}
+        <TaskSidebar key={`${userId}:${todayKey}`} userId={userId} todayKey={todayKey} subjectNames={subjectNames} tasks={taskRows} questions={questionRows} selectedId={questionPlanId || selectedTaskId} todayDuration={formatDuration(savedTodayMinutes)} busy={mockExam ? !!mockActive : isTimerActive} error={questionError}
           onSelectTask={id => { const item = todayPlan.find(task => task.id === id); if (item) { loadPlanItem(item); if (mockExam) navigate('/study') } }} onSelectQuestion={id => { selectQuestion(id); if (mockExam) navigate('/study') }} />
         <section className="study-focus-panel flex min-w-0 flex-col" aria-label={mockExam ? 'Deneme oturumu' : mode === 'questions' ? 'Soru çözümü' : 'Odak oturumu'}>
           {mockExam ? <TimedMockExam userId={userId} exams={exams} subjects={subjects} /> : <>
