@@ -275,7 +275,9 @@ export default function Results() {
   }, [results])
 
   const finalizedResults = useMemo(() => {
+    // Newest exam first; same-day entries fall back to the latest created.
     return results.filter(r => !r.is_draft)
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.created_at || '').localeCompare(a.created_at || '') || b.id.localeCompare(a.id))
   }, [results])
 
 
