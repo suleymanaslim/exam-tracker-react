@@ -1,7 +1,7 @@
 import './SuitePages.css'
 import './Results.css'
 import { examHasPoints, examScoreLabel } from '../lib/examTemplates'
-import { lazy, Suspense, useEffect, useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { Plus, Trash2, Calendar, Award, List, X, Edit3, Eye, Download, Loader2 } from 'lucide-react'
@@ -10,10 +10,9 @@ import CustomSelect from '../components/CustomSelect'
 import { useAdminStore } from '../lib/adminStore'
 import { answerLimit, readAnswerInput, validateAnswers } from '../lib/resultAnswers'
 import { clearMockExamResult, useMockExamStore } from '../lib/mockExamStore'
-import { examTrend, questionComparison, groupQuestionChanges } from '../lib/examAnalytics'
+import ResultsInsights from '../components/results/ResultsInsights'
 import { buildExamResultsExport, downloadExamResultsJson } from '../lib/examResultsExport'
 
-const ExamHistoryChart = lazy(() => import('../components/ExamHistoryChart'))
 
 interface Exam { id: string; name: string; color: string; wrong_penalty: number | null; point_per_net: number; base_template_key?: string | null }
 interface QuestionType { id: string; exam_id: string; name: string; sort_order: number; question_count: number }
@@ -46,11 +45,6 @@ export default function Results() {
   const [formStep, setFormStep] = useState(0)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [metric, setMetric] = useState<'net' | 'points'>('net')
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [chartRange, setChartRange] = useState<'10' | 'all'>('10')
-  const [chartQuestion, setChartQuestion] = useState('')
-  const [focusedResult, setFocusedResult] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [formTitle, setFormTitle] = useState('')
   const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0])
@@ -252,22 +246,6 @@ export default function Results() {
     return { net: Math.max(0, parseFloat(net.toFixed(2))), points, totalCorrect: correct, totalIncorrect: incorrect }
   }
 
-  const selectedExam = exams.find(e => e.id === selectedExamId)
-  const chartMetric = examHasPoints(selectedExam) ? metric : 'net'
-  const chartData = useMemo(() => examTrend(results, details, selectedExam, chartQuestion), [results, details, selectedExam, chartQuestion])
-  const displayedChart = chartRange === '10' ? chartData.slice(-10) : chartData
-  const measured = displayedChart.filter(row => row[chartMetric] !== null)
-  const average = measured.length ? measured.reduce((sum, row) => sum + row[chartMetric]!, 0) / measured.length : 0
-  const latest = measured.at(-1), previous = measured.at(-2)
-  const focused = displayedChart.find(row => row.id === focusedResult) || latest
-  const changes = useMemo(() => questionComparison(results, details, selectedExam, questionTypes), [results, details, selectedExam, questionTypes])
-  const changeGroups = useMemo(() => groupQuestionChanges(changes), [changes])
-  const comparisonHistory = useMemo(() => examTrend(results, details, selectedExam), [results, details, selectedExam])
-  const comparisonLatest = comparisonHistory.at(-1), comparisonPrevious = comparisonHistory.at(-2)
-  const totalChange = comparisonLatest?.net != null && comparisonPrevious?.net != null ? Math.round((comparisonLatest.net - comparisonPrevious.net) * 100) / 100 : null
-  const formatNumber = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
-  const signedChange = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatNumber(Math.abs(value))}`
-  const chartDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
 
   const activeDrafts = useMemo(() => {
     const oneDayAgo = new Date().getTime() - 24 * 60 * 60 * 1000
@@ -432,35 +410,8 @@ export default function Results() {
             </div>
           </div>
         ) : (
-          <div className="result-analysis">
-            <div className="result-change-filter"><h2>Önceki denemeye göre değişim</h2><CustomSelect value={selectedExamId} onChange={value => { setSelectedExamId(value); setChartQuestion(''); setFocusedResult(null) }} options={exams.map(e => ({ value: e.id, label: e.name }))} /></div>
-            {chartData.length === 0 ? <p className="result-empty">Bu sınav için henüz deneme sonucu yok.</p> : <>
-              <section className="result-comparison-banner">
-                <div className={`result-total-change ${totalChange !== null && totalChange > 0 ? 'is-gain' : totalChange !== null && totalChange < 0 ? 'is-loss' : ''}`}><span>Toplam net değişimi</span><strong>{totalChange === null ? '—' : signedChange(totalChange)}<small>net</small></strong><p>{comparisonPrevious ? 'Son iki deneme arasında' : 'Karşılaştırmak için bir deneme daha ekle'}</p></div>
-                <div className="result-comparison-pair">{[comparisonPrevious, comparisonLatest].map((row, i) => <div key={i}><span>{i === 0 ? 'Önceki deneme' : 'Son deneme'}</span><strong>{row?.name || 'Henüz yok'}</strong><p>{row ? `${chartDate(row.date)} · ${formatNumber(row.net)} net` : '—'}</p></div>)}</div>
-              </section>
-              {changes.length > 0 && comparisonPrevious && <div className="result-change-columns">{([
-                { title: 'Artan konular', rows: changeGroups.increases, kind: 'gain', empty: 'Artış gösteren konu yok.' },
-                { title: 'Azalan konular', rows: changeGroups.decreases, kind: 'loss', empty: 'Azalış gösteren konu yok.' },
-              ] as const).map(group => <section key={group.kind} className={`result-change-group is-${group.kind}`}><header><h3>{group.title}</h3><span>{group.rows.length} konu</span></header>{group.rows.length === 0 ? <p className="result-change-empty">{group.empty}</p> : group.rows.map(row => <article className="result-change-card" key={row.id}><div className="result-change-main"><h4>{row.name}</h4><strong>{signedChange(row.change!)}<small>net</small></strong></div><div className="result-change-before-after"><span>Önceki <b>{formatNumber(row.previousNet)}</b></span><span aria-hidden="true">→</span><span>Son <b>{formatNumber(row.latestNet)}</b></span></div><p>Son deneme: {row.correct} doğru · {row.incorrect} yanlış</p></article>)}</section>)}</div>}
-              {changeGroups.unchanged.length > 0 && <details className="result-other-changes"><summary>Değişmeyen konular <span>{changeGroups.unchanged.length}</span></summary><div>{changeGroups.unchanged.map(row => <article key={row.id}><strong>{row.name}</strong><b>0 <small>net</small></b><span>{formatNumber(row.previousNet)} → {formatNumber(row.latestNet)} net</span></article>)}</div></details>}
-              {changeGroups.unavailable.length > 0 && <details className="result-other-changes"><summary>Karşılaştırma için kayıt eksik <span>{changeGroups.unavailable.length}</span></summary><div>{changeGroups.unavailable.map(row => <article key={row.id}><strong>{row.name}</strong><span>Önceki: {formatNumber(row.previousNet)} net · Son: {formatNumber(row.latestNet)} net</span></article>)}</div></details>}
-              <details className="result-history-details" onToggle={event => setHistoryOpen(event.currentTarget.open)}><summary>Deneme geçmişi ve çizgi grafiği</summary><div className="result-analysis-toolbar"><label>Soru türü<CustomSelect value={chartQuestion} onChange={value => { setChartQuestion(value); setFocusedResult(null) }} options={[{ value: '', label: 'Tüm soru türleri' }, ...questionTypes.filter(q => q.exam_id === selectedExamId).map(q => ({ value: q.id, label: q.name }))]} /></label><div className="result-chart-toggle" aria-label="Grafik ölçüsü">{(examHasPoints(selectedExam) ? ['net', 'points'] as const : ['net'] as const).map(value => <button key={value} aria-pressed={chartMetric === value} onClick={() => setMetric(value)}>{value === 'net' ? 'Net' : examScoreLabel(selectedExam)}</button>)}</div></div>
-              <div className="result-kpis">{[
-                ['Son sonuç', formatNumber(latest?.[chartMetric])],
-                ['Ortalama', measured.length ? formatNumber(average) : '—'],
-                ['En iyi', measured.length ? formatNumber(Math.max(...measured.map(r => r[chartMetric]!))) : '—'],
-                ['Son değişim', latest && previous ? (latest[chartMetric]! - previous[chartMetric]! > 0 ? '+' : '') + formatNumber(latest[chartMetric]! - previous[chartMetric]!) : '—'],
-              ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
-              <section className="result-chart result-history-chart">
-                <div className="result-chart-heading"><div><h3>{chartMetric === 'net' ? 'Net gelişimi' : `${examScoreLabel(selectedExam)} gelişimi`}</h3><p>{chartQuestion ? questionTypes.find(q => q.id === chartQuestion)?.name : selectedExam?.name} · {measured.length} sonuç</p></div><div className="result-chart-toggle" aria-label="Grafik aralığı"><button aria-pressed={chartRange === '10'} onClick={() => setChartRange('10')}>Son 10</button><button aria-pressed={chartRange === 'all'} onClick={() => setChartRange('all')}>Tümü</button></div></div>
-                <div className="result-chart-legend"><span><i />{chartMetric === 'net' ? 'Net' : examScoreLabel(selectedExam)}</span><span><i className="is-average" />Ortalama {formatNumber(average)}</span></div>
-                {measured.length === 0 ? <p className="result-empty">Bu soru türüne ait kayıt yok.</p> : historyOpen && <Suspense fallback={<div className="result-history-canvas route-loading" role="status">Grafik hazırlanıyor…</div>}><ExamHistoryChart rows={displayedChart} metric={chartMetric} average={average} onSelect={setFocusedResult} /></Suspense>}
-                {focused && <div className="result-focused" aria-live="polite"><div><strong>{focused.name}</strong><span>{chartDate(focused.date)} · {focused.order}. deneme</span></div><div><span className="result-up">{focused.correct} doğru</span><span className="result-down">{focused.incorrect} yanlış</span><strong>{formatNumber(focused[chartMetric])} {chartMetric === 'net' ? 'net' : 'puan'}</strong><button onClick={() => setSelectedDetailResult(results.find(r => r.id === focused.id) || null)}>Detay</button></div></div>}
-              </section>
-              </details>
-            </>}
-          </div>
+          <ResultsInsights exams={exams} types={questionTypes} results={results} details={details} examId={selectedExamId}
+            onExamChange={setSelectedExamId} onOpenResult={id => setSelectedDetailResult(results.find(r => r.id === id) || null)} />
         )}
       {/* Details Modal */}
       {selectedDetailResult && (() => {

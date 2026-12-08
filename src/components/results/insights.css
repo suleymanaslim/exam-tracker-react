@@ -1,0 +1,136 @@
+/* Results › Gelişim ve Değişimler. Mobile-first; wider layouts below. */
+.ri-root{display:flex;flex-direction:column;gap:14px;padding-top:10px;color:#24354a}
+.ri-root h3{font-size:17px;font-weight:600;margin:0}
+.ri-root h4{margin:0}
+.ri-muted{color:#7b8aa0;font-size:13px;margin:0}
+.ri-empty{text-align:center;padding:40px 16px;color:#62748b}
+.ri-loading{display:flex;align-items:center;justify-content:center;color:#62748b;font-size:14px}
+
+.ri-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px}
+.ri-toolbar-exam{display:flex;flex-direction:column;gap:5px;flex:1 1 200px;max-width:320px;font-size:12px;font-weight:600;color:#62748b}
+
+.ri-segment{display:flex;gap:3px;padding:3px;border:1px solid #e3e9f0;border-radius:10px;background:#f4f7fb;flex-shrink:0;overflow-x:auto}
+.ri-segment button{padding:7px 12px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;color:#62748b;white-space:nowrap}
+.ri-segment button[aria-pressed=true]{background:white;color:#4269a8;box-shadow:0 1px 4px #24354a14}
+.ri-segment.is-metric button{padding:8px 18px;font-size:14px}
+
+.ri-summary,.ri-feedback,.ri-progress,.ri-heatmap,.ri-recent{background:white;border:1px solid #e3e9f0;border-radius:16px;padding:16px}
+.ri-summary-head,.ri-section-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px;margin-bottom:14px}
+.ri-summary-head p,.ri-section-head p{margin:3px 0 0;font-size:13px;color:#62748b}
+
+.ri-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ri-stat{border:1px solid #edf1f6;border-radius:12px;padding:12px 14px;min-width:0;background:#fbfcfe}
+.ri-stat>span:first-child{display:block;font-size:12px;font-weight:600;color:#62748b;text-transform:uppercase;letter-spacing:.3px}
+.ri-stat>strong{display:flex;align-items:baseline;gap:5px;font-size:26px;font-weight:600;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
+.ri-stat>strong small{font-size:13px;font-weight:500;color:#62748b}
+.ri-stat>p{margin:4px 0 0;font-size:12px;color:#7b8aa0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ri-stat.is-primary{grid-column:1/-1;background:#f3f7fd;border-color:#dce6f4}
+.ri-stat.is-primary>strong{font-size:36px;color:#2e4f86}
+.ri-stat p b{font-weight:700}
+.is-up{color:#18745c}.is-down{color:#b6454e}.is-flat{color:#62748b}
+.ri-trend{display:inline-flex;align-items:center;gap:3px;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+.ri-trend svg{width:17px;height:17px}
+.ri-stat>.ri-trend{font-size:19px;margin-top:8px}
+
+.ri-feedback-grid{display:grid;gap:10px}
+.ri-feedback-card{border:1px solid #e3e9f0;border-left:4px solid #9baabd;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;background:white}
+.ri-feedback-card.is-focus{border-left-color:#c2410c;background:#fffaf6}
+.ri-feedback-card.is-watch{border-left-color:#ca8a04;background:#fffdf5}
+.ri-feedback-card.is-good{border-left-color:#18745c;background:#f7fcf9}
+.ri-feedback-card.is-info{border-left-color:#4269a8;background:#f7faff}
+.ri-feedback-title{display:flex;align-items:flex-start;gap:8px}
+.ri-feedback-title svg{width:19px;height:19px;flex-shrink:0;margin-top:1px}
+.is-focus .ri-feedback-title svg{color:#c2410c}.is-watch .ri-feedback-title svg{color:#ca8a04}.is-good .ri-feedback-title svg{color:#18745c}.is-info .ri-feedback-title svg{color:#4269a8}
+.ri-feedback-card h4{font-size:15px;font-weight:600;line-height:1.35}
+.ri-feedback-card>p{margin:0;font-size:14px;line-height:1.5;color:#3a4b61}
+.ri-feedback-action{display:flex;flex-direction:column;gap:3px;background:white;border:1px dashed #e0c9b8;border-radius:9px;padding:9px 11px;font-size:13px;line-height:1.45}
+.ri-feedback-action b{font-size:12px;text-transform:uppercase;letter-spacing:.3px;color:#9a3412}
+.ri-link{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:13px;font-weight:600;color:#4269a8;background:#edf3fb;padding:6px 10px;border-radius:7px;cursor:pointer}
+.ri-link svg{width:15px;height:15px}
+
+.ri-picker{margin-bottom:6px}
+.ri-chips{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.ri-chip{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;padding:7px 8px 7px 12px;border:1px solid #dbe3ee;border-radius:999px;background:white;font-size:13px;font-weight:600;color:#3a4b61;cursor:pointer;transition:background .15s,border-color .15s}
+.ri-chip:hover{background:#f6f9fd}
+.ri-chip[aria-pressed=true]{background:#f3f7fd;color:#1f365c}
+.ri-chip.is-total{padding:7px 14px}
+.ri-chip.is-total[aria-pressed=true]{background:#4269a8;border-color:#4269a8;color:white}
+.ri-chip>i{width:9px;height:9px;border-radius:50%}
+.ri-chip>b{font-size:11.5px;padding:2px 7px;border-radius:999px;background:#eef2f7;font-variant-numeric:tabular-nums}
+.ri-hint{margin:2px 0 0;font-size:12px;color:#8190a3}
+
+.ri-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:#4a5b71;margin-top:6px}
+.ri-legend span{display:inline-flex;align-items:center;gap:6px}
+.ri-legend i{display:inline-block;width:16px;height:3px;border-radius:3px}
+.ri-legend i.is-dashed{height:0;border-top:2px dashed #9baabd}
+.ri-chart-canvas{height:280px;margin-top:6px}
+.ri-tooltip{background:white;border:1px solid #dce5f0;border-radius:10px;box-shadow:0 4px 20px #24354a14;padding:11px 13px;display:flex;flex-direction:column;gap:3px;font-size:13px;max-width:260px}
+.ri-tooltip strong{font-weight:600}.ri-tooltip span,.ri-tooltip small{color:#62748b}.ri-tooltip b{font-weight:600}
+
+.ri-heatmap-scroll{overflow-x:auto;border:1px solid #edf1f6;border-radius:12px}
+.ri-heatmap-scroll:focus-visible{outline:2px solid #4269a8;outline-offset:2px}
+.ri-heatmap table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.ri-heatmap th,.ri-heatmap td{padding:8px 9px;border-bottom:1px solid #edf1f6;text-align:center;white-space:nowrap}
+.ri-heatmap thead th{font-size:11.5px;font-weight:600;color:#62748b;background:#f8fafc;vertical-align:bottom}
+.ri-heatmap thead th span{display:block;max-width:88px;overflow:hidden;text-overflow:ellipsis;color:#3a4b61}
+.ri-heatmap thead th small{display:block;font-weight:500;color:#8190a3}
+.ri-heatmap tbody tr{cursor:pointer}
+.ri-heatmap tbody tr:hover td:not(.ri-cell),.ri-heatmap tbody tr:hover th{background:#f6f9fd}
+.ri-heatmap tbody tr.is-selected th{box-shadow:inset 3px 0 0 #4269a8;background:#f3f7fd}
+.ri-heatmap tbody tr:last-child>*{border-bottom:0}
+.ri-sticky{position:sticky;left:0;z-index:1;background:white;text-align:left!important;min-width:150px;border-right:1px solid #edf1f6}
+thead .ri-sticky{background:#f8fafc;z-index:2}
+.ri-heatmap tbody th button{display:block;font-weight:600;font-size:13.5px;color:#24354a;text-align:left;cursor:pointer;white-space:normal;line-height:1.3}
+.ri-badge{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.3px}
+.ri-badge.is-focus{background:#fde6d8;color:#9a3412}.ri-badge.is-watch{background:#fbf0cd;color:#7a5a07}.ri-badge.is-good{background:#d9f0e2;color:#14532d}
+.ri-cell{min-width:46px;border-left:2px solid white}
+.ri-cell b{font-weight:700;font-size:14px}.ri-cell small{font-size:11px;opacity:.75}
+.ri-cell.is-summary{border-left:6px solid white;min-width:58px}
+.ri-num{color:#3a4b61;font-weight:600}
+.ri-scale{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:#62748b}
+.ri-scale span{display:inline-flex;align-items:center;gap:5px}.ri-scale i{width:14px;height:14px;border-radius:4px;border:1px solid #00000010}
+
+.ri-recent-total{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ri-recent-total small{font-size:13px;font-weight:500;color:#62748b}
+.ri-recent-grid{display:grid;gap:12px}
+.ri-recent-list{border:1px solid #edf1f6;border-radius:12px;overflow:hidden}
+.ri-recent-list h4{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;padding:10px 12px;border-bottom:1px solid #edf1f6}
+.ri-recent-list h4 span{font-size:12px;background:#f1f5f9;color:#62748b;padding:1px 8px;border-radius:999px}
+.ri-recent-list.is-loss h4{background:#fcf3f3;color:#b6454e}.ri-recent-list.is-gain h4{background:#f1f8f5;color:#18745c}
+.ri-recent-list>p{padding:12px}
+.ri-recent-list button{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;width:100%;padding:10px 12px;border-bottom:1px solid #f1f4f8;font-size:14px;text-align:left;cursor:pointer}
+.ri-recent-list button:last-child{border-bottom:0}
+.ri-recent-list button:hover{background:#f8fafc}
+.ri-recent-list button span{font-weight:600;min-width:0}
+.ri-recent-list button small{color:#7b8aa0;font-size:12.5px;font-variant-numeric:tabular-nums}
+.ri-recent-list button b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+.ri-recent-list.is-loss button b{color:#b6454e}.ri-recent-list.is-gain button b{color:#18745c}
+.ri-unchanged{margin-top:10px}
+
+.ri-root button:focus-visible{outline:2px solid #4269a8;outline-offset:2px}
+
+@media(min-width:640px){
+  .ri-summary,.ri-feedback,.ri-progress,.ri-heatmap,.ri-recent{padding:20px}
+  .ri-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ri-stat.is-primary{grid-column:1/-1}
+  .ri-recent-grid{grid-template-columns:1fr 1fr}
+  .ri-chips{flex-wrap:wrap;overflow:visible;padding-bottom:4px}
+  .ri-chart-canvas{height:320px}
+}
+@media(min-width:1000px){
+  .ri-summary-grid{grid-template-columns:1.4fr repeat(4,minmax(0,1fr))}
+  .ri-stat.is-primary{grid-column:auto}
+  .ri-feedback-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ri-chart-canvas{height:360px}
+}
+@media(max-width:639px){
+  .ri-toolbar-exam{max-width:none}
+  .ri-segment.is-metric{width:100%}.ri-segment.is-metric button{flex:1}
+  .ri-summary-head .ri-segment{width:100%}.ri-summary-head .ri-segment button{flex:1;padding:7px 6px}
+  .ri-section-head .ri-segment{width:100%}.ri-section-head .ri-segment button{flex:1}
+  .ri-sticky{min-width:118px;max-width:130px}
+  .ri-heatmap th,.ri-heatmap td{padding:7px 6px}
+  .ri-recent-list button{grid-template-columns:1fr auto;gap:2px 10px}
+  .ri-recent-list button small{grid-column:1;grid-row:2}
+  .ri-recent-list button b{grid-row:1/3;grid-column:2}
+}
