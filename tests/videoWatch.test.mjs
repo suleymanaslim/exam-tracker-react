@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { watchedVideos, isPendingVideo, videoDisplayDate, videoPartLabel } from '../src/lib/videoWatch.ts'
+import { watchedVideos, isPendingVideo, videoDisplayDate, videoPartLabel, isCarryOverVideo, remainingVideoMinutes } from '../src/lib/videoWatch.ts'
 import { buildVideoPlanExport } from '../src/lib/videoPlanExport.ts'
 import { mergeHistoryEntries } from '../src/lib/historyEntries.ts'
 import { shouldRefreshRoute } from '../src/lib/routeRecovery.ts'
@@ -46,4 +46,16 @@ test('stale chunks refresh once per build; offline, runtime errors and blocked s
   assert.equal(shouldRefreshRoute(error, storage, 'a', true), false)
   assert.equal(shouldRefreshRoute(error, storage, 'b', true), true)
   assert.equal(shouldRefreshRoute(error, { getItem() { throw new Error('SecurityError') } }, 'c', true), false)
+})
+
+test('unfinished split videos carry over to later study days until completed', () => {
+  const base = { id: 'v', video_count: 1, watch_parts_total: 3, watch_parts_done: 1, date: '2026-12-08', completion_week: null }
+  assert.equal(isCarryOverVideo(base, '2026-12-09'), true)
+  assert.equal(isCarryOverVideo({ ...base, watch_parts_done: 0 }, '2026-12-09'), true, 'a split but untouched video still carries its parts')
+  assert.equal(isCarryOverVideo(base, '2026-12-08'), false, 'the planned day itself shows it as a normal task')
+  assert.equal(isCarryOverVideo({ ...base, watch_parts_done: 3, completion_week: '2026-12-07', is_completed: true }, '2026-12-09'), false)
+  assert.equal(isCarryOverVideo({ ...base, watch_parts_total: 1, watch_parts_done: 0 }, '2026-12-09'), false, 'unsplit videos never carry over')
+  assert.equal(isCarryOverVideo({ ...base, video_count: 2, watch_parts_total: 1, watch_parts_done: 0 }, '2026-12-09'), false)
+  assert.equal(remainingVideoMinutes(base, 60), 40)
+  assert.equal(remainingVideoMinutes({ video_count: 3, watch_parts_total: 1, watch_parts_done: 0 }, 20), 60)
 })

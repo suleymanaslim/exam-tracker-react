@@ -1,7 +1,7 @@
 import './SuitePages.css'
 import './Results.css'
 import { examHasPoints, examScoreLabel } from '../lib/examTemplates'
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { Plus, Trash2, Calendar, Award, List, X, Edit3, Eye, Download, Loader2 } from 'lucide-react'
@@ -39,6 +39,7 @@ export default function Results() {
 
   const [tab, setTab] = useState<Tab>('list')
   const [selectedExamId, setSelectedExamId] = useState<string>('')
+  const [listExamFilter, setListExamFilter] = useState<string>('all')
   const { impersonatedUserId } = useAdminStore()
 
   // Yeni Sonuç Form State
@@ -259,6 +260,73 @@ export default function Results() {
   }, [results])
 
 
+  const renderResultCard = (r: ExamResult) => {
+                    const exam = exams.find(e => e.id === r.exam_id)
+                    const stats = calculateScore(r.exam_id, r.id)
+                    return (
+                      <div key={r.id} className="bg-white rounded-2xl border border-[#e3e9f0] p-4 hover:shadow-sm transition-all relative group flex flex-col justify-between min-h-[180px]">
+                        <div>
+                          <div className="flex justify-between items-start mb-2">
+                            <div>
+                              <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: exam?.color || '#cbd5e1' }}>{exam?.name || 'Bilinmeyen Sınav'}</span>
+                              <h3 className="text-[14px] font-semibold text-[#24354a] mt-2 line-clamp-2">{r.title}</h3>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button onClick={() => resumeDraft(r)} className="opacity-0 group-hover:opacity-100 text-blue-500 hover:bg-blue-50 p-1.5 rounded transition-all cursor-pointer mr-1" title="Düzenle">
+                                <Edit3 className="h-4 w-4" />
+                              </button>
+                              <button onClick={() => deleteResult(r.id)} className="opacity-0 group-hover:opacity-100 text-red-400 hover:bg-red-50 p-1.5 rounded transition-all cursor-pointer" title="Sil">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 text-[13px] text-[#62748b] mb-4">
+                            <Calendar className="h-3 w-3" /> {new Date(r.date).toLocaleDateString('tr-TR')}
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 border-t border-[#e3e9f0] pt-3">
+                            <div className="text-center">
+                              <p className="text-[12px] text-[#718096] font-semibold uppercase">Doğru</p>
+                              <p className="text-lg font-semibold text-emerald-600">{stats.totalCorrect}</p>
+                            </div>
+                            <div className="text-center">
+                              <p className="text-[12px] text-[#718096] font-semibold uppercase">Yanlış</p>
+                              <p className="text-lg font-semibold text-red-500">{stats.totalIncorrect}</p>
+                            </div>
+                            <div className="text-center bg-[#f8fafc] rounded-lg p-1.5 flex flex-col justify-center">
+                              <p className="text-[11px] text-[#62748b] font-semibold uppercase mb-0.5">Net{stats.points !== null ? ` & ${examScoreLabel(exams.find(exam => exam.id === r.exam_id))}` : ''}</p>
+                              <p className="text-[13px] font-semibold text-[#62748b]">{stats.net} Net</p>
+                              {stats.points !== null && <p className="text-sm font-semibold text-[#4269a8]">{stats.points} {examScoreLabel(exams.find(exam => exam.id === r.exam_id))}</p>}
+                            </div>
+                          </div>
+                        </div>
+                        <button 
+                          onClick={() => setSelectedDetailResult(r)}
+                          className="mt-3 w-full py-1.5 text-[13px] font-semibold text-[#4269a8] bg-blue-50 hover:bg-blue-100 rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> Detayları Göster
+                        </button>
+                      </div>
+                    )
+  }
+
+  const resultGroups = useMemo(() => {
+    const groups = new Map<string, ExamResult[]>()
+    for (const result of finalizedResults) { const list = groups.get(result.exam_id) || []; list.push(result); groups.set(result.exam_id, list) }
+    const round = (value: number) => Math.round(value * 100) / 100
+    return [...groups.entries()].map(([examId, list]) => {
+      const nets = list.map(result => calculateScore(examId, result.id).net)
+      return {
+        examId, exam: exams.find(exam => exam.id === examId), results: list,
+        lastNet: nets[0], avgNet: round(nets.reduce((sum, net) => sum + net, 0) / nets.length), bestNet: Math.max(...nets),
+        trend: nets.length > 1 ? round(nets[0] - nets[1]) : null,
+      }
+    }).sort((a, b) => b.results[0].date.localeCompare(a.results[0].date))
+    // calculateScore depends only on exams/details, which are listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalizedResults, exams, detailsByResult])
+  const filteredGroups = resultGroups.filter(group => group.examId === listExamFilter)
+  const visibleGroups = listExamFilter === 'all' || !filteredGroups.length ? resultGroups : filteredGroups
+
   if (loading) return <div className="h-full flex items-center justify-center text-[#718096]">Yükleniyor...</div>
 
   return (
@@ -344,70 +412,33 @@ export default function Results() {
               </div>
             )}
 
-            <div className="space-y-2">
-              {activeDrafts.length > 0 && (
-                <h3 className="text-[13px] font-semibold text-[#62748b] uppercase tracking-wider">
-                  Tamamlanmış Sınavlar
-                </h3>
-              )}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {finalizedResults.length === 0 ? (
-                  <div className="col-span-full py-12 text-center text-[#718096] flex flex-col items-center">
-                    <Award className="h-12 w-12 opacity-20 mb-3" />
-                    <p>Henüz tamamlanmış sınav sonucu bulunmuyor.</p>
-                  </div>
-                ) : (
-                  finalizedResults.map(r => {
-                    const exam = exams.find(e => e.id === r.exam_id)
-                    const stats = calculateScore(r.exam_id, r.id)
-                    return (
-                      <div key={r.id} className="bg-white rounded-2xl border border-[#e3e9f0] p-4 hover:shadow-sm transition-all relative group flex flex-col justify-between min-h-[180px]">
-                        <div>
-                          <div className="flex justify-between items-start mb-2">
-                            <div>
-                              <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: exam?.color || '#cbd5e1' }}>{exam?.name || 'Bilinmeyen Sınav'}</span>
-                              <h3 className="text-[14px] font-semibold text-[#24354a] mt-2 line-clamp-2">{r.title}</h3>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <button onClick={() => resumeDraft(r)} className="opacity-0 group-hover:opacity-100 text-blue-500 hover:bg-blue-50 p-1.5 rounded transition-all cursor-pointer mr-1" title="Düzenle">
-                                <Edit3 className="h-4 w-4" />
-                              </button>
-                              <button onClick={() => deleteResult(r.id)} className="opacity-0 group-hover:opacity-100 text-red-400 hover:bg-red-50 p-1.5 rounded transition-all cursor-pointer" title="Sil">
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 text-[13px] text-[#62748b] mb-4">
-                            <Calendar className="h-3 w-3" /> {new Date(r.date).toLocaleDateString('tr-TR')}
-                          </div>
-                          <div className="grid grid-cols-3 gap-2 border-t border-[#e3e9f0] pt-3">
-                            <div className="text-center">
-                              <p className="text-[12px] text-[#718096] font-semibold uppercase">Doğru</p>
-                              <p className="text-lg font-semibold text-emerald-600">{stats.totalCorrect}</p>
-                            </div>
-                            <div className="text-center">
-                              <p className="text-[12px] text-[#718096] font-semibold uppercase">Yanlış</p>
-                              <p className="text-lg font-semibold text-red-500">{stats.totalIncorrect}</p>
-                            </div>
-                            <div className="text-center bg-[#f8fafc] rounded-lg p-1.5 flex flex-col justify-center">
-                              <p className="text-[11px] text-[#62748b] font-semibold uppercase mb-0.5">Net{stats.points !== null ? ` & ${examScoreLabel(exams.find(exam => exam.id === r.exam_id))}` : ''}</p>
-                              <p className="text-[13px] font-semibold text-[#62748b]">{stats.net} Net</p>
-                              {stats.points !== null && <p className="text-sm font-semibold text-[#4269a8]">{stats.points} {examScoreLabel(exams.find(exam => exam.id === r.exam_id))}</p>}
-                            </div>
-                          </div>
-                        </div>
-                        <button 
-                          onClick={() => setSelectedDetailResult(r)}
-                          className="mt-3 w-full py-1.5 text-[13px] font-semibold text-[#4269a8] bg-blue-50 hover:bg-blue-100 rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <Eye className="h-3.5 w-3.5" /> Detayları Göster
-                        </button>
-                      </div>
-                    )
-                  })
-                )}
+            {resultGroups.length > 1 && <div className="results-exam-filter" role="group" aria-label="Sınava göre filtrele">
+              <button type="button" aria-pressed={visibleGroups === resultGroups} className={visibleGroups === resultGroups ? 'is-selected' : ''} onClick={() => setListExamFilter('all')}>Tümü <span>{finalizedResults.length}</span></button>
+              {resultGroups.map(group => <button type="button" key={group.examId} aria-pressed={listExamFilter === group.examId} className={listExamFilter === group.examId ? 'is-selected' : ''} style={{ '--exam-color': group.exam?.color || '#94a3b8' } as CSSProperties} onClick={() => setListExamFilter(group.examId)}><i aria-hidden="true" />{group.exam?.name || 'Bilinmeyen sınav'} <span>{group.results.length}</span></button>)}
+            </div>}
+            {finalizedResults.length === 0 ? (
+              <div className="py-12 text-center text-[#718096] flex flex-col items-center">
+                <Award className="h-12 w-12 opacity-20 mb-3" />
+                <p>Henüz tamamlanmış sınav sonucu bulunmuyor.</p>
               </div>
-            </div>
+            ) : visibleGroups.map(group => (
+              <section key={group.examId} className="results-exam-group" style={{ '--exam-color': group.exam?.color || '#94a3b8' } as CSSProperties} aria-labelledby={`results-group-${group.examId}`}>
+                <header className="results-exam-group-head">
+                  <div className="min-w-0">
+                    <h3 id={`results-group-${group.examId}`}><i aria-hidden="true" />{group.exam?.name || 'Bilinmeyen sınav'}</h3>
+                    <p>{group.results.length} deneme · son: {new Date(group.results[0].date).toLocaleDateString('tr-TR')}</p>
+                  </div>
+                  <dl>
+                    <div><dt>Son net</dt><dd>{group.lastNet}</dd></div>
+                    <div><dt>Ortalama</dt><dd>{group.avgNet}</dd></div>
+                    <div><dt>En iyi</dt><dd>{group.bestNet}</dd></div>
+                    {group.trend !== null && <div><dt>Değişim</dt><dd className={group.trend > 0 ? 'is-up' : group.trend < 0 ? 'is-down' : ''}>{group.trend > 0 ? '+' : ''}{group.trend}</dd></div>}
+                  </dl>
+                  <button type="button" className="results-group-stats" onClick={() => { setSelectedExamId(group.examId); setTab('stats') }}>Gelişimi gör</button>
+                </header>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{group.results.map(renderResultCard)}</div>
+              </section>
+            ))}
           </div>
         ) : (
           <ResultsInsights exams={exams} types={questionTypes} results={results} details={details} examId={selectedExamId}

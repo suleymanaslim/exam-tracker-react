@@ -20,6 +20,13 @@ export interface PlanItem {
   video_count?: number
   watched_count?: number
   is_completed?: boolean
+  /** Parçalı izlenen tek video (2–4 parça). */
+  watch_parts_total?: number
+  watch_parts_done?: number
+  /** Önceki günlerden devreden, yarım kalmış parçalı video. */
+  carryOver?: boolean
+  planned_date?: string | null
+  video_item_id?: string
 }
 export interface TaskRow {
   id: string
@@ -30,6 +37,9 @@ export interface TaskRow {
   todayMinutes: number
   backlog?: boolean
   kind: 'video' | 'study' | 'questions'
+  /** Parçalı videoda izlenen/toplam parça; "parça tamamlandı" düğmesi için. */
+  parts?: { done: number; total: number } | null
+  carryOver?: boolean
   done: boolean
   disabled: boolean
 }

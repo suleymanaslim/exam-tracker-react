@@ -27,3 +27,19 @@ export function watchedVideos(item: Pick<VideoWatchState, 'video_count' | 'watch
 export function videoPartLabel(item: Pick<VideoWatchState, 'watch_parts_total' | 'watch_parts_done'>) {
   return `${item.watch_parts_done || 0}/${item.watch_parts_total || 1}`
 }
+/**
+ * A split single video that was planned before `todayKey` and still has
+ * unwatched parts. Its remainder is carried to the study list on later days
+ * until it is completed (completion moves it to Monday and locks it).
+ */
+export function isCarryOverVideo(item: VideoWatchState, todayKey: string) {
+  return isSplitVideo(item) && !item.completion_week && !item.is_completed
+    && item.date < todayKey && (item.watch_parts_done || 0) < item.watch_parts_total!
+}
+/** Planned minutes still left for a split video, proportional to the parts not yet watched. */
+export function remainingVideoMinutes(item: Pick<VideoWatchState, 'video_count' | 'watch_parts_total' | 'watch_parts_done'>, minutesPerVideo: number) {
+  const perVideo = Math.max(0, minutesPerVideo || 0)
+  if (!isSplitVideo(item)) return item.video_count * perVideo
+  const total = item.watch_parts_total!
+  return Math.round(perVideo * (total - Math.min(total, item.watch_parts_done || 0)) / total)
+}

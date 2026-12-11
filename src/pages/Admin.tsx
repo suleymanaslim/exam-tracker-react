@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
 import { createClient, FunctionsHttpError } from '@supabase/supabase-js'
 import Swal from 'sweetalert2'
-import { Users, UserPlus, LogIn, XCircle, ShieldCheck, KeyRound, Eye, X, CalendarDays, ListChecks, FileJson } from 'lucide-react'
+import { Users, UserPlus, LogIn, XCircle, ShieldCheck, KeyRound, Eye, EyeOff, X, CalendarDays, ListChecks, FileJson, Search, ChevronRight } from 'lucide-react'
 import './Admin.css'
 import { profileNameLabel } from '../lib/profileName'
 import { useNavigate } from 'react-router-dom'
@@ -52,6 +52,9 @@ export default function Admin() {
   const [newPassword, setNewPassword] = useState('')
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
+  const [showCreate, setShowCreate] = useState(false)
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState<'all' | 'user' | 'admin'>('all')
 
   useEffect(() => {
     if (!isAdmin) {
@@ -150,6 +153,7 @@ export default function Admin() {
       setNewEmail('')
       setNewPassword('')
       setNewName('')
+      setShowCreate(false)
       loadProfiles()
     }
     setCreating(false)
@@ -221,104 +225,106 @@ export default function Admin() {
     })
   }
 
+  const filteredProfiles = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('tr-TR')
+    return profiles.filter(p => (roleFilter === 'all' || (roleFilter === 'admin' ? p.role === 'admin' : p.role !== 'admin'))
+      && (!query || `${p.display_name || ''} ${p.email || ''}`.toLocaleLowerCase('tr-TR').includes(query)))
+  }, [profiles, search, roleFilter])
+  const adminCount = profiles.filter(p => p.role === 'admin').length
+  const hiddenCount = visibilityReady ? profiles.filter(p => visibilityPreferences[p.id]?.share_statistics === false).length : null
+  const initials = (p: Profile) => profileNameLabel(p.display_name, p.email).split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toLocaleUpperCase('tr-TR')).join('') || '?'
+
   if (!isAdmin) return null
 
+  const tools = [
+    { label: 'Haftalık Değerlendirme', hint: 'Kişinin haftasını gün gün incele, yorum yaz', icon: ListChecks, to: '/weekly-review', primary: true },
+    { label: 'Haftalık Plan Yükle', hint: 'JSON veya otomatik öneriyle hafta kur', icon: FileJson, to: '/weekly-import' },
+    { label: 'Aylık Plan', hint: 'Aylık konu hedeflerini yönet', icon: CalendarDays, to: '/monthly-plan' },
+  ]
+
   return (
-    <div className="admin-page flex flex-col h-full gap-6 overflow-y-auto max-w-5xl mx-auto w-full pb-10">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="admin-page flex flex-col h-full gap-5 overflow-y-auto max-w-6xl mx-auto w-full pb-10">
+      <header className="admin-header">
         <div>
-          <h1 className="text-2xl font-black text-[#0f172a] flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-indigo-500" /> Admin Yönetim Paneli
-          </h1>
-          <p className="text-[13px] text-[#64748b] mt-1">Kullanıcıları yönet, hesaplarına geçiş yap (impersonate).</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => navigate('/weekly-review')} className="inline-flex items-center gap-2 rounded-xl border border-[#4269a8] bg-[#4269a8] px-4 py-2 text-sm font-semibold text-white"><ListChecks size={17} /> Haftalık Değerlendirme</button>
-        <button type="button" onClick={() => navigate('/weekly-import')} className="inline-flex items-center gap-2 rounded-xl border border-[#dce5ef] bg-white px-4 py-2 text-sm font-semibold text-[#4269a8]"><FileJson size={17} /> Haftalık Plan Yükle</button>
-        <button type="button" onClick={() => navigate('/monthly-plan')} className="inline-flex items-center gap-2 rounded-xl border border-[#dce5ef] bg-white px-4 py-2 text-sm font-semibold text-[#4269a8]"><CalendarDays size={17} /> Aylık Plan</button>
+          <p className="admin-eyebrow">YÖNETİM</p>
+          <h1><ShieldCheck className="h-6 w-6" aria-hidden="true" /> Kullanıcı Yönetimi</h1>
+          <p className="admin-subtitle">Kullanıcıları yönet, planlarını incele ve gerektiğinde hesaplarına geçiş yap.</p>
         </div>
         {impersonatedUserId && (
-          <button onClick={stopImpersonating} className="flex items-center gap-2 bg-red-100 text-red-600 px-4 py-2 rounded-xl font-bold text-sm hover:bg-red-200 transition-all self-start md:self-auto">
+          <button type="button" onClick={stopImpersonating} className="admin-stop-impersonate">
             <XCircle className="h-4 w-4" /> Kendi Hesabıma Dön
           </button>
         )}
-      </div>
+      </header>
 
       {visibilityLoadError && <div className="admin-visibility-notice" role="alert"><span>{visibilityLoadError}</span><button type="button" onClick={() => void loadProfiles()} disabled={loading}>Yeniden dene</button></div>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Sol Panel: Kullanıcı Ekleme */}
-        <div className="lg:col-span-1 space-y-4">
-          <div className="bg-white rounded-xl border border-[#e2e8f0] p-5">
-            <h3 className="text-sm font-bold text-[#0f172a] flex items-center gap-2 mb-4">
-              <UserPlus className="h-4 w-4 text-indigo-500" /> Yeni Kullanıcı Ekle
-            </h3>
-            <form onSubmit={handleCreateUser} className="space-y-3">
-              <div>
-                <label className="text-[11px] font-semibold text-[#64748b] uppercase">Adı (Opsiyonel)</label>
-                <input type="text" value={newName} onChange={e => setNewName(e.target.value)} placeholder="Ahmet Yılmaz"
-                  className="mt-1 w-full h-9 rounded-lg border border-[#e2e8f0] px-3 text-[12px] focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-[#64748b] uppercase">E-posta</label>
-                <input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required placeholder="kullanici@ornek.com"
-                  className="mt-1 w-full h-9 rounded-lg border border-[#e2e8f0] px-3 text-[12px] focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-[#64748b] uppercase">Şifre</label>
-                <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required placeholder="En az 6 karakter"
-                  className="mt-1 w-full h-9 rounded-lg border border-[#e2e8f0] px-3 text-[12px] focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
-              </div>
-              <button type="submit" disabled={creating} className="w-full h-9 mt-2 rounded-lg bg-indigo-500 text-white text-[12px] font-bold hover:bg-indigo-600 transition-all disabled:opacity-50">
-                {creating ? 'Oluşturuluyor...' : 'Kullanıcıyı Oluştur'}
-              </button>
-            </form>
-          </div>
-          <MonthlyPlanSharing profiles={profiles} />
-        </div>
+      <section className="admin-stats" aria-label="Özet">
+        <div><Users size={18} aria-hidden="true" /><span><strong>{loading ? '—' : profiles.length}</strong><small>Toplam kullanıcı</small></span></div>
+        <div><ShieldCheck size={18} aria-hidden="true" /><span><strong>{loading ? '—' : adminCount}</strong><small>Admin</small></span></div>
+        <div><EyeOff size={18} aria-hidden="true" /><span><strong>{hiddenCount ?? '—'}</strong><small>Sıralamada gizli</small></span></div>
+      </section>
 
-        {/* Sağ Panel: Kullanıcı Listesi */}
-        <div className="lg:col-span-2">
-          <div className="bg-white rounded-xl border border-[#e2e8f0] flex flex-col overflow-hidden h-[600px]">
-            <div className="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between shrink-0">
-              <h3 className="text-sm font-bold text-[#0f172a] flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#2563eb]" /> Tüm Kullanıcılar
-              </h3>
-              <span className="text-[12px] font-medium text-[#64748b] bg-[#f1f5f9] px-2 py-1 rounded-md">{profiles.length} kayıtlı</span>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto p-3 space-y-2">
-              {loading ? (
-                <div className="flex h-full items-center justify-center text-[13px] text-[#64748b]">Yükleniyor...</div>
-              ) : profiles.map(p => {
-                const isImpersonating = impersonatedUserId === p.id
-                return (
-                  <div key={p.id} className={`admin-user-row flex items-center justify-between p-3 rounded-lg border transition-all ${isImpersonating ? 'border-indigo-400 bg-indigo-50/50' : 'border-[#e2e8f0] hover:border-[#cbd5e1]'}`}>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-[13px] font-bold text-[#0f172a]">{profileNameLabel(p.display_name, p.email)}</p>
-                        {p.role === 'admin' && <span className="bg-indigo-100 text-indigo-700 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">Admin</span>}
-                        {isImpersonating && <span className="bg-red-100 text-red-600 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">Şu anki</span>}
-                      </div>
-                      <p className="text-[11px] text-[#64748b]">{p.email}</p>
-                      {visibilityReady && <p className="admin-visibility-summary">{visibilityPreferences[p.id]?.show_widget === false ? 'Bölüm gizli' : 'Bölüm açık'} · {visibilityPreferences[p.id]?.share_statistics === false ? 'Sıralamada gizli' : 'Sıralamada görünüyor'}</p>}
-                    </div>
-                    <div className="admin-user-actions">
-                    <button type="button" disabled={!visibilityReady} onClick={event => openVisibilityDialog(p, event.currentTarget)} className="admin-password-button" aria-label={`${profileNameLabel(p.display_name, p.email)} için görünürlük ayarları`}><Eye size={15} /> Görünürlük</button>
-                    {p.role !== 'admin' && <button type="button" onClick={() => navigate(`/weekly-review?user=${encodeURIComponent(p.id)}`)} className="admin-password-button" aria-label={`${profileNameLabel(p.display_name, p.email)} için haftalık değerlendirme`}><ListChecks size={15} /> Haftalık değerlendirme</button>}
-                    {p.role === 'user' && <button onClick={event => openPasswordDialog(p, event.currentTarget)} className="admin-password-button" aria-label={`${p.display_name || p.email || 'Kullanıcı'} için şifre değiştir`}><KeyRound size={15} /> Şifre değiştir</button>}
-                    {p.role !== 'admin' && !isImpersonating && (
-                      <button onClick={() => handleImpersonate(p.id)} className="h-8 px-3 rounded-lg bg-[#f1f5f9] text-[#0f172a] text-[11px] font-bold hover:bg-[#e2e8f0] flex items-center gap-1.5 transition-all">
-                        <LogIn className="h-3 w-3" /> Hesaba Gir
-                      </button>
-                    )}
-                    </div>
-                  </div>
-                )
-              })}
+      <section className="admin-tools" aria-label="Hızlı araçlar">
+        {tools.map(tool => { const Icon = tool.icon; return <button key={tool.to} type="button" onClick={() => navigate(tool.to)} className={`admin-tool ${tool.primary ? 'is-primary' : ''}`}>
+          <span className="admin-tool-icon"><Icon size={19} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1"><strong>{tool.label}</strong><small>{tool.hint}</small></span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button> })}
+      </section>
+
+      <div className="admin-layout">
+        <section className="admin-card admin-users" aria-labelledby="admin-users-title">
+          <div className="admin-card-head">
+            <h2 id="admin-users-title"><Users className="h-4 w-4" aria-hidden="true" /> Kullanıcılar <span className="admin-count">{filteredProfiles.length}{filteredProfiles.length !== profiles.length ? ` / ${profiles.length}` : ''}</span></h2>
+            <button type="button" className="admin-add-button" aria-expanded={showCreate} onClick={() => setShowCreate(value => !value)}><UserPlus size={15} /> Yeni kullanıcı</button>
+          </div>
+          {showCreate && <form onSubmit={handleCreateUser} className="admin-create-form" aria-label="Yeni kullanıcı ekle">
+            <label>Ad <span>isteğe bağlı</span><input type="text" value={newName} onChange={e => setNewName(e.target.value)} placeholder="Ahmet Yılmaz" /></label>
+            <label>E-posta<input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required placeholder="kullanici@ornek.com" /></label>
+            <label>Şifre<input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={6} placeholder="En az 6 karakter" autoComplete="new-password" /></label>
+            <div className="admin-create-actions"><button type="button" onClick={() => setShowCreate(false)} disabled={creating}>İptal</button><button type="submit" disabled={creating}>{creating ? 'Oluşturuluyor…' : 'Kullanıcıyı oluştur'}</button></div>
+          </form>}
+          <div className="admin-filters">
+            <label className="admin-search"><Search size={15} aria-hidden="true" /><input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Ad veya e-posta ara" aria-label="Kullanıcı ara" /></label>
+            <div className="admin-role-filter" role="group" aria-label="Role göre filtrele">
+              {([['all', 'Tümü'], ['user', 'Kullanıcı'], ['admin', 'Admin']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} className={roleFilter === key ? 'is-selected' : ''} onClick={() => setRoleFilter(key)}>{label}</button>)}
             </div>
           </div>
-        </div>
+          <ul className="admin-user-list">
+            {loading ? <li className="admin-empty">Yükleniyor…</li> : filteredProfiles.length === 0 ? <li className="admin-empty">Eşleşen kullanıcı yok.</li> : filteredProfiles.map(p => {
+              const isImpersonating = impersonatedUserId === p.id
+              const name = profileNameLabel(p.display_name, p.email)
+              const prefs = visibilityPreferences[p.id]
+              return (
+                <li key={p.id} className={`admin-user-row ${isImpersonating ? 'is-current' : ''}`}>
+                  <span className={`admin-avatar ${p.role === 'admin' ? 'is-admin' : ''}`} aria-hidden="true">{initials(p)}</span>
+                  <div className="admin-user-info">
+                    <p className="admin-user-name">{name}
+                      {p.role === 'admin' && <span className="admin-badge">Admin</span>}
+                      {isImpersonating && <span className="admin-badge is-current">Şu anki</span>}
+                    </p>
+                    <p className="admin-user-email">{p.email}</p>
+                    {visibilityReady && <p className="admin-visibility-summary">
+                      <span className={prefs?.show_widget === false ? 'is-off' : ''}>{prefs?.show_widget === false ? 'Bölüm gizli' : 'Bölüm açık'}</span>
+                      <span className={prefs?.share_statistics === false ? 'is-off' : ''}>{prefs?.share_statistics === false ? 'Sıralamada gizli' : 'Sıralamada görünüyor'}</span>
+                    </p>}
+                  </div>
+                  <div className="admin-user-actions">
+                    {p.role !== 'admin' && !isImpersonating && <button type="button" onClick={() => handleImpersonate(p.id)} className="admin-action is-primary"><LogIn size={14} /> Hesaba Gir</button>}
+                    {p.role !== 'admin' && <button type="button" onClick={() => navigate(`/weekly-review?user=${encodeURIComponent(p.id)}`)} className="admin-action" aria-label={`${name} için haftalık değerlendirme`}><ListChecks size={14} /> Değerlendirme</button>}
+                    <button type="button" disabled={!visibilityReady} onClick={event => openVisibilityDialog(p, event.currentTarget)} className="admin-icon-action" aria-label={`${name} için görünürlük ayarları`} title="Görünürlük ayarları"><Eye size={15} /></button>
+                    {p.role === 'user' && <button type="button" onClick={event => openPasswordDialog(p, event.currentTarget)} className="admin-icon-action" aria-label={`${p.display_name || p.email || 'Kullanıcı'} için şifre değiştir`} title="Şifre değiştir"><KeyRound size={15} /></button>}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+
+        <aside className="admin-side">
+          <MonthlyPlanSharing profiles={profiles} />
+        </aside>
       </div>
       <dialog ref={visibilityDialog} className="admin-password-dialog admin-visibility-dialog" aria-labelledby="admin-visibility-title" onCancel={event => { event.preventDefault(); closeVisibilityDialog() }} onClick={event => { if (event.target === event.currentTarget) closeVisibilityDialog() }}>
         <div className="admin-password-heading"><div><h2 id="admin-visibility-title">Birlikte ilerliyoruz</h2><p>{profileNameLabel(visibilityUser?.display_name, visibilityUser?.email)}</p></div><button type="button" onClick={closeVisibilityDialog} disabled={savingVisibility} aria-label="Kapat"><X size={19} /></button></div>

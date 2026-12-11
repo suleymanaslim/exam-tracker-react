@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, BookOpenCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ExternalLink, History, Video } from 'lucide-react'
+import { BookOpen, BookOpenCheck, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, ExternalLink, History, Loader2, Video } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { MAX_DAY_OFFSET, dayPlanTitle, minutesText, shiftDayKey } from '../../lib/dayPlanPreview'
 import { fetchDayPlanPreview } from '../../lib/dayPlanPreviewData'
@@ -16,6 +16,8 @@ interface Props {
   error: string
   onSelectTask: (id: string) => void
   onSelectQuestion: (id: string) => void
+  onAdvancePart?: (id: string) => void
+  advancingPartId?: string | null
   userId?: string | null
   todayKey?: string
   subjectNames?: Map<string, string>
@@ -33,6 +35,18 @@ function PreviewItem({ row }: { row: PreviewRow }) {
   </li>
 }
 
+function VideoTask({ task, selected, onClick, onAdvance, advancing }: { task: TaskRow; selected: boolean; onClick: () => void; onAdvance?: () => void; advancing: boolean }) {
+  if (!task.parts || task.done || !onAdvance) return <TaskButton task={task} selected={selected} onClick={onClick} />
+  const { done, total } = task.parts
+  return <div className="study-video-task">
+    <TaskButton task={task} selected={selected} onClick={onClick} />
+    <div className="study-part-bar" aria-hidden="true">{Array.from({ length: total }, (_, i) => <span key={i} className={i < done ? 'is-done' : ''} />)}</div>
+    <button type="button" className="study-part-button" disabled={task.disabled || advancing} onClick={onAdvance} aria-label={`${task.name}: ${done + 1}. parçayı izlendi olarak işaretle`}>
+      {advancing ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />} {done + 1 === total ? 'Son parçayı bitirdim' : `${done + 1}. parçayı bitirdim`}
+    </button>
+  </div>
+}
+
 function TaskButton({ task, selected, onClick }: { task: TaskRow; selected: boolean; onClick: () => void }) {
   const Icon = task.kind === 'questions' ? BookOpenCheck : task.kind === 'video' ? Video : BookOpen
   return <button type="button" disabled={task.disabled} aria-pressed={selected} onClick={onClick} className={`study-task-row group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors duration-200 ${selected ? 'is-selected' : ''} ${task.kind === 'questions' ? 'is-question' : ''}`}>
@@ -47,8 +61,9 @@ function TaskButton({ task, selected, onClick }: { task: TaskRow; selected: bool
   </button>
 }
 
-export default function TaskSidebar({ tasks, questions, selectedId, todayDuration, busy, error, onSelectTask, onSelectQuestion, userId, todayKey, subjectNames }: Props) {
-  const videos = tasks.filter(task => task.kind === 'video')
+export default function TaskSidebar({ tasks, questions, selectedId, todayDuration, busy, error, onSelectTask, onSelectQuestion, onAdvancePart, advancingPartId, userId, todayKey, subjectNames }: Props) {
+  const videos = tasks.filter(task => task.kind === 'video' && !task.carryOver)
+  const carried = tasks.filter(task => task.kind === 'video' && task.carryOver)
   const currentQuestions = questions.filter(task => !task.backlog)
   const previousQuestions = questions.filter(task => task.backlog)
   const weekly = tasks.filter(task => task.kind === 'study')
@@ -101,8 +116,11 @@ export default function TaskSidebar({ tasks, questions, selectedId, todayDuratio
         <strong className="whitespace-nowrap text-xs font-medium tabular-nums">{todayDuration}</strong>
       </div>
       <div className="study-task-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
+        {carried.length > 0 && <TaskAccordionGroup title="Devam eden videolar" count={carried.length} icon={<History size={14} />}>
+          {carried.map(task => <VideoTask key={task.id} task={task} selected={selectedId === task.id} onClick={() => onSelectTask(task.id)} onAdvance={onAdvancePart ? () => onAdvancePart(task.id) : undefined} advancing={advancingPartId === task.id} />)}
+        </TaskAccordionGroup>}
         <TaskAccordionGroup title="Video görevleri" count={videos.length} icon={<Video size={14} />}>
-          {videos.map(task => <TaskButton key={task.id} task={task} selected={selectedId === task.id} onClick={() => onSelectTask(task.id)} />)}
+          {videos.map(task => <VideoTask key={task.id} task={task} selected={selectedId === task.id} onClick={() => onSelectTask(task.id)} onAdvance={onAdvancePart ? () => onAdvancePart(task.id) : undefined} advancing={advancingPartId === task.id} />)}
         </TaskAccordionGroup>
         <TaskAccordionGroup title="Haftalık görevler" count={weekly.length} icon={<CalendarDays size={14} />}>
           {weekly.map(task => <TaskButton key={task.id} task={task} selected={selectedId === task.id} onClick={() => onSelectTask(task.id)} />)}

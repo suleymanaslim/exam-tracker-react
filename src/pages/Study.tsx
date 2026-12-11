@@ -29,6 +29,7 @@ import TimedMockExam from './TimedMockExam'
 import { useMockExamStore } from '../lib/mockExamStore'
 import ManualSessionDialog from '../components/study/ManualSessionDialog'
 import { resourceTag } from '../lib/dayPlanPreview'
+import { isCarryOverVideo, isSplitVideo, remainingVideoMinutes } from '../lib/videoWatch'
 import type { Exam, Subject, Resource, PomodoroSettings, PlanItem, SessionMode, SelectionSource, TaskRow } from '../components/study/types'
 
 const formatDuration = (minutes: number) => { const value = Math.max(0, Math.round(minutes)); return `${Math.floor(value / 60) ? `${Math.floor(value / 60)} sa ` : ''}${value % 60} dk` }
@@ -55,6 +56,8 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
   const [todaySessions, setTodaySessions] = useState<any[]>([])
   const [selectionSource, setSelectionSource] = useState<SelectionSource>(() => useTimerStore.getState().selSubject ? 'free' : 'plan')
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const [recentSubjects, setRecentSubjects] = useState<{ owner: string | null; ids: string[] }>({ owner: null, ids: [] })
+  const [advancingPart, setAdvancingPart] = useState<string | null>(null)
 
   // Manuel Oturum Modal State
   const [showManualModal, setShowManualModal] = useState(false)
@@ -130,15 +133,19 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
         
         Promise.all([
           findWeeklyPlans(supabase, targetUid, today),
-          supabase.from('video_plan_items').select('*, resources(name, subject_id, avg_video_duration, subjects(name))').eq('user_id', targetUid).eq('date', todayStr)
-        ]).then(async ([wp, vpiRes]) => {
+          supabase.from('video_plan_items').select('*, resources(name, subject_id, avg_video_duration, subjects(name))').eq('user_id', targetUid).eq('date', todayStr),
+          // Yarım kalan parçalı videolar sonraki günlerde de çalışma listesinde görünür.
+          supabase.from('video_plan_items').select('*, resources(name, subject_id, avg_video_duration, subjects(name))').eq('user_id', targetUid)
+            .lt('date', todayStr).gt('watch_parts_total', 1).is('completion_week', null).order('date')
+        ]).then(async ([wp, vpiRes, carryRes]) => {
           let items: any[] = []
           if (wp.data?.length) {
             const { data: pi } = await supabase.from('plan_items').select('*').in('weekly_plan_id', wp.data.map(plan => plan.id)).eq('day_of_week', dayOfWeek).order('sort_order')
             if (pi) items = [...items, ...pi]
           }
-          if (vpiRes.data) {
-            const vpis = vpiRes.data.map(v => {
+          const carried = (carryRes.data || []).filter(v => isCarryOverVideo(v, todayStr)).map(v => ({ ...v, carryOver: true }))
+          if (vpiRes.data || carried.length) {
+            const vpis = [...carried, ...(vpiRes.data || [])].map((v: any) => {
               const res = (v as any).resources || {}
               let cleanName = (res?.name || res?.subjects?.name || 'Video').replace(/MEB-AGS|MEB AGS/g, '').trim()
               
@@ -154,7 +161,12 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
                 video_count: v.video_count,
                 watched_count: v.watched_count || 0,
                 is_completed: v.is_completed || false,
-                planned_minutes: v.video_count * (res.avg_video_duration || 0),
+                watch_parts_total: v.watch_parts_total || 1,
+                watch_parts_done: v.watch_parts_done || 0,
+                carryOver: !!v.carryOver,
+                planned_date: v.date,
+                video_item_id: v.id,
+                planned_minutes: remainingVideoMinutes(v, res.avg_video_duration || 0),
                 sort_order: -1,
                 isVideo: true
               }
@@ -393,6 +405,42 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     }
   }
 
+  const recentKey = userId ? `study-recent-subjects:${userId}` : ''
+  const recentSubjectIds = useMemo(() => {
+    if (recentSubjects.owner === userId) return recentSubjects.ids
+    if (!recentKey) return []
+    try { const stored = JSON.parse(localStorage.getItem(recentKey) || '[]'); return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [] } catch { return [] }
+  }, [recentKey, recentSubjects, userId])
+  const rememberSubject = (id: string) => {
+    if (!id || !recentKey) return
+    const ids = [id, ...recentSubjectIds.filter(item => item !== id)].slice(0, 5)
+    setRecentSubjects({ owner: userId, ids })
+    try { localStorage.setItem(recentKey, JSON.stringify(ids)) } catch { /* Kısayollar yalnızca bu oturumda kalır. */ }
+  }
+
+  // Parçalı videoda bir parçayı tamamlandı olarak işaretler (Video Planı ile aynı RPC).
+  const advanceVideoPart = async (taskId: string) => {
+    const item = todayPlan.find(task => task.id === taskId)
+    if (!item?.video_item_id || !item.watch_parts_total || item.watch_parts_total < 2 || advancingPart || ownerId !== userId) return
+    const total = item.watch_parts_total, done = Math.min(total, (item.watch_parts_done || 0) + 1)
+    if (done === total) {
+      const confirm = await Swal.fire({ title: 'Video tamamlandı mı?', text: 'Son parçayı işaretliyorsun. Video bu haftanın pazartesisine 1 izlenen video olarak kaydedilir ve kilitlenir.', icon: 'question', width: 400, customClass: { popup: 'study-save-dialog' }, showCancelButton: true, confirmButtonText: 'Tamamlandı', cancelButtonText: 'Vazgeç' })
+      if (!confirm.isConfirmed) return
+    }
+    setAdvancingPart(taskId)
+    const { data, error } = await supabase.rpc('set_video_watch_parts', { p_item_id: item.video_item_id, p_total: total, p_done: done }).single()
+    setAdvancingPart(null)
+    if (error || !data) { void Swal.fire({ icon: 'error', title: 'Kaydedilemedi', text: 'Parça ilerlemesi kaydedilemedi. Tekrar deneyin.', width: 380, customClass: { popup: 'study-save-dialog' } }); return }
+    const saved = data as { watch_parts_done: number; is_completed: boolean; watched_count: number }
+    setTodayPlan(current => current.flatMap(task => {
+      if (task.id !== taskId) return [task]
+      if (task.carryOver && saved.is_completed) return []
+      const left = { ...task, watch_parts_done: saved.watch_parts_done, is_completed: saved.is_completed, watched_count: saved.watched_count }
+      return [{ ...left, planned_minutes: Math.round(task.planned_minutes * (total - saved.watch_parts_done) / Math.max(1, total - (task.watch_parts_done || 0))) }]
+    }))
+    void Swal.fire({ icon: 'success', title: saved.is_completed ? 'Video tamamlandı' : `${saved.watch_parts_done}/${total} parça izlendi`, toast: true, position: 'top-end', timer: 1800, showConfirmButton: false })
+  }
+
   const loadPlanItem = (item: PlanItem) => {
     const current = useTimerStore.getState()
     if (current.isRunning || current.startedAt || current.recovery || current.isFinishing || current.phase === 'break' || current.ownerId !== userId) return
@@ -420,7 +468,8 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
   const selectedSubject = subjects.find(subject => subject.id === selSubject)
   const selectedResource = resources.find(resource => resource.id === selResource)
   const selectedPlanTask = selectionSource === 'plan' ? todayPlan.find(item => item.id === selectedTaskId) : null
-  const selectedVideoCount = mode !== 'questions' ? selectedPlanTask?.video_count ?? null : null
+  const selectedSplit = !!selectedPlanTask && (selectedPlanTask.watch_parts_total || 1) > 1 && selectedPlanTask.video_count === 1
+  const selectedVideoCount = mode !== 'questions' && !selectedSplit ? selectedPlanTask?.video_count ?? null : null
   const activePlaylistURL = playlistURL(selectedResource?.url)
   const changeMode = (nextMode: SessionMode) => {
     const current = useTimerStore.getState()
@@ -468,7 +517,12 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     const studied = item.resource_id ? todayTotals.resources.get(`${item.subject_id}|${item.resource_id}`) || 0 : todayTotals.subjects.get(item.subject_id) || 0
     const videoCount = item.video_count
     const isVideo = videoCount != null
-    const detail = isVideo
+    const split = isVideo && isSplitVideo({ video_count: videoCount, watch_parts_total: item.watch_parts_total })
+    const partsTotal = item.watch_parts_total || 1, partsDone = item.watch_parts_done || 0
+    const plannedOn = item.carryOver && item.planned_date ? new Date(`${item.planned_date}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : ''
+    const detail = split
+      ? `${partsDone}/${partsTotal} parça izlendi${partsDone < partsTotal ? ` · kalan ${partsTotal - partsDone} parça` : ''}${item.planned_minutes > 0 && partsDone < partsTotal ? ` · ≈${formatDuration(item.planned_minutes)}` : ''}${plannedOn ? ` · ${plannedOn} planı` : ''}`
+      : isVideo
       ? `${videoCount} video${item.watched_count ? ` · ${item.watched_count} izlendi` : ''}`
       : item.planned_minutes > 0 ? `${formatDuration(item.planned_minutes)} plan` : 'Günlük plan'
     const done = isVideo
@@ -478,6 +532,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
       id: item.id, name: subjectsById.get(item.subject_id || '')?.name || 'Çalışma', detail,
       tag: isVideo ? resourceTag(item.resource_name, subjectsById.get(item.subject_id || '')?.name) : null,
       todayMinutes: Math.round(todayTotals.subjects.get(item.subject_id) || 0), kind: isVideo ? 'video' : 'study', done,
+      parts: split ? { done: partsDone, total: partsTotal } : null, carryOver: !!item.carryOver,
       disabled: !item.subject_id || !subjectsById.has(item.subject_id) || ownerId !== userId,
     }
   }), [todayPlan, todayTotals, subjectsById, ownerId, userId])
@@ -485,6 +540,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
   const activeQuestion = questionPlans.find(task => task.id === (questionPlanId || selectedTaskId))
   const timerDetail = mode === 'questions'
     ? activeQuestion ? `${activeQuestion.note ? `${activeQuestion.note} · ` : ''}${activeQuestion.solved_questions} / ${activeQuestion.target_questions} soru` : 'Ek soru çözümü'
+    : selectedSplit && selectedPlanTask ? `Parçalı video · ${selectedPlanTask.watch_parts_done || 0}/${selectedPlanTask.watch_parts_total} parça izlendi`
     : selectedVideoCount != null ? '' : mode === 'manual' ? `${focusMinutes} dk kesintisiz odak` : ''
   const savedTodayMinutes = todayTotals.total
 
@@ -502,13 +558,13 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
 
       <div className={`study-workspace ${(mockExam ? !!mockActive : isTimerActive) ? 'is-focus' : ''}`}>
         <TaskSidebar key={`${userId}:${todayKey}`} userId={userId} todayKey={todayKey} subjectNames={subjectNames} tasks={taskRows} questions={questionRows} selectedId={questionPlanId || selectedTaskId} todayDuration={formatDuration(savedTodayMinutes)} busy={mockExam ? !!mockActive : isTimerActive} error={questionError}
-          onSelectTask={id => { const item = todayPlan.find(task => task.id === id); if (item) { loadPlanItem(item); if (mockExam) navigate('/study') } }} onSelectQuestion={id => { selectQuestion(id); if (mockExam) navigate('/study') }} />
+          onSelectTask={id => { const item = todayPlan.find(task => task.id === id); if (item) { loadPlanItem(item); if (mockExam) navigate('/study') } }} onAdvancePart={id => void advanceVideoPart(id)} advancingPartId={advancingPart} onSelectQuestion={id => { selectQuestion(id); if (mockExam) navigate('/study') }} />
         <section className="study-focus-panel flex min-w-0 flex-col" aria-label={mockExam ? 'Deneme oturumu' : mode === 'questions' ? 'Soru çözümü' : 'Odak oturumu'}>
           {mockExam ? <TimedMockExam userId={userId} exams={exams} subjects={subjects} /> : <>
-          {!isTimerActive && <SessionSetup mode={mode} source={selectionSource} examId={selExam} subjectId={selSubject} resourceId={selResource} exams={exams} subjects={subjects} playlists={playlistResources} settings={settings} blocks={pomodoroCount} presets={pomodoroChoices(settings, pomodoro.preferences)} selectedPresetId={selectedPreset.id} presetBusy={pomodoro.loading || pomodoro.saving || pomodoro.readOnly} presetError={pomodoro.error} onPreset={id => void choosePreset(id)}
+          {!isTimerActive && <SessionSetup mode={mode} source={selectionSource} examId={selExam} subjectId={selSubject} resourceId={selResource} exams={exams} subjects={subjects} playlists={playlistResources} settings={settings} blocks={pomodoroCount} presets={pomodoroChoices(settings, pomodoro.preferences)} selectedPresetId={selectedPreset.id} presetBusy={pomodoro.loading || pomodoro.saving || pomodoro.readOnly} presetError={pomodoro.error} onPreset={id => void choosePreset(id)} recentSubjectIds={recentSubjectIds} questionTaskCount={questionPlans.length}
             onSource={changeSource} onTimedMockExam={() => navigate('/timed-mock-exam')} onMode={changeMode}
             onExam={id => { setSelExam(id); setSelSubject(''); setSelResource(''); setSelectedTaskId(null) }}
-            onSubject={id => { setSelSubject(id); setSelResource(''); setSelectedTaskId(null) }}
+            onSubject={id => { setSelSubject(id); setSelResource(''); setSelectedTaskId(null); rememberSubject(id) }}
             onResource={setSelResource} onBlocks={setPomodoroCount} onSetting={(key, value) => setSettings(current => ({ ...current, [key]: value }))} />}
           <FocusTimer subject={selectedSubject?.name || ''} playlist={activePlaylistURL} seconds={secondsLeft} countUp={isCountUp(mode)} isBreak={isBreak} active={isTimerActive} running={isRunning} detail={timerDetail} videoCount={selectedVideoCount} progress={progress}>
             <TimerControls running={isRunning} started={!!startedAt} isBreak={isBreak} saving={isFinishing}

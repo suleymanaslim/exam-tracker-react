@@ -1,11 +1,11 @@
 import './Plan.css'
 import { localDayKey } from '../lib/statsPeriod'
 import { findWeeklyPlans } from '../lib/weeklyPlanDates'
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, type CSSProperties } from 'react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import {
   Calendar, Plus, Trash2, Copy, ChevronLeft, ChevronRight, Clock,
-  Shield, Globe, BookOpen, Calculator, Target, Database, PlayCircle
+  Shield, Globe, BookOpen, Calculator, Target, Database, PlayCircle, MoreHorizontal
 } from 'lucide-react'
 import Swal from 'sweetalert2'
 import type { LucideIcon } from 'lucide-react'
@@ -202,7 +202,7 @@ export default function Plan() {
       sort_order: dayItems.length,
     }).select().single()
     if (data) setItems(prev => [...prev, data])
-    setSelExam(''); setSelSubject(''); setSelResource(''); setSelHours(0); setSelMinutes(30); setSelTitle('')
+    setSelResource(''); setSelTitle('')
     setSaving(false)
   }
 
@@ -238,9 +238,11 @@ export default function Plan() {
     const lastMonday = new Date(weekStart)
     lastMonday.setDate(lastMonday.getDate() - 7)
     const { data: lastPlans } = await findWeeklyPlans(supabase, userId, lastMonday)
-    if (!lastPlans?.length) { alert('Geçen hafta plan bulunamadı.'); return }
+    if (!lastPlans?.length) { void Swal.fire({ icon: 'info', title: 'Geçen hafta plan bulunamadı' }); return }
     const { data: lastItems } = await supabase.from('plan_items').select('*').in('weekly_plan_id', lastPlans!.map(plan => plan.id))
-    if (!lastItems || lastItems.length === 0) { alert('Geçen hafta planı boş.'); return }
+    if (!lastItems || lastItems.length === 0) { void Swal.fire({ icon: 'info', title: 'Geçen haftanın planı boş' }); return }
+    const confirm = await Swal.fire({ title: 'Geçen haftayı kopyala?', text: `${lastItems.length} çalışma bu haftaya eklenecek. Mevcut maddeler korunur.`, icon: 'question', showCancelButton: true, confirmButtonText: 'Kopyala', cancelButtonText: 'Vazgeç', confirmButtonColor: '#4269a8' })
+    if (!confirm.isConfirmed) return
     const newItems = lastItems.map(i => ({
       user_id: userId,
       weekly_plan_id: planId,
@@ -252,7 +254,7 @@ export default function Plan() {
       sort_order: i.sort_order,
     }))
     const { data: inserted } = await supabase.from('plan_items').insert(newItems).select()
-    if (inserted) setItems(prev => [...prev, ...inserted])
+    if (inserted) { setItems(prev => [...prev, ...inserted]); void Swal.fire({ icon: 'success', title: `${inserted.length} çalışma kopyalandı`, toast: true, position: 'top-end', timer: 2000, showConfirmButton: false }) }
   }
 
   // Load Example Plan (JSON)
@@ -322,29 +324,101 @@ export default function Plan() {
   // Navigate weeks
   const prevWeek = () => { const d = new Date(weekStart); d.setDate(d.getDate() - 7); setWeekStart(d) }
   const nextWeek = () => { const d = new Date(weekStart); d.setDate(d.getDate() + 7); setWeekStart(d) }
+  const thisMonday = getMonday(new Date())
+  const isCurrentWeek = formatDate(thisMonday) === formatDate(weekStart)
+  const todayNum = (() => { const t = new Date().getDay(); return t === 0 ? 7 : t })()
+  const goThisWeek = () => { setWeekStart(thisMonday); setSelectedDay(todayNum === offDay ? (todayNum % 7) + 1 : todayNum) }
+
+  const videoMinutes = (v: any) => v.completion_week ? 0 : v.video_count * ((resources.find(r => r.id === v.resource_id) as any)?.avg_video_duration || 0)
+  const daySummaries = dayShort.map((short, i) => {
+    const dayNum = i + 1
+    const date = new Date(weekStart); date.setDate(date.getDate() + i)
+    const dateStr = formatDate(date)
+    const regular = items.filter(p => p.day_of_week === dayNum)
+    const videos = videoItems.filter(p => p.date === dateStr)
+    const minutes = regular.reduce((sum, p) => sum + p.planned_minutes, 0) + videos.reduce((sum, v) => sum + videoMinutes(v), 0)
+    return { dayNum, short, date, minutes, count: regular.length + videos.length, off: dayNum === offDay, today: isCurrentWeek && dayNum === todayNum }
+  })
+  const weekMinutes = daySummaries.reduce((sum, d) => sum + d.minutes, 0)
+  const weekCount = daySummaries.reduce((sum, d) => sum + d.count, 0)
+  const activeDays = daySummaries.filter(d => d.count > 0).length
+  const maxDayMinutes = Math.max(60, ...daySummaries.map(d => d.minutes))
+  const totalFormMinutes = selHours * 60 + selMinutes
+  const setFormMinutes = (minutes: number) => { setSelHours(Math.floor(minutes / 60)); setSelMinutes(minutes % 60) }
+  const selectedExam = exams.find(e => e.id === selExam)
+
+  const formFields = <form className="plan-form" onSubmit={e => { e.preventDefault(); void handleAdd() }}>
+    <fieldset className="plan-field"><legend>Sınav</legend>
+      {exams.length === 0 ? <p className="plan-hint">Önce Konular sayfasından sınav ekleyin.</p> :
+      <div className="plan-chips" role="group" aria-label="Sınav seç">{exams.map(ex => <button type="button" key={ex.id} aria-pressed={selExam === ex.id} className={`plan-chip ${selExam === ex.id ? 'is-selected' : ''}`} style={{ '--chip-color': ex.color || '#4269a8' } as CSSProperties} onClick={() => { setSelExam(ex.id); setSelSubject(''); setSelResource('') }}><span className="plan-chip-dot" aria-hidden="true" />{ex.name}</button>)}</div>}
+    </fieldset>
+    <fieldset className="plan-field" disabled={!selExam}><legend>Ders</legend>
+      {!selExam ? <p className="plan-hint">Dersleri görmek için sınav seçin.</p> : filteredSubjects.length === 0 ? <p className="plan-hint">Bu sınavda ders yok.</p> :
+      <div className="plan-chips plan-chips-scroll" role="group" aria-label="Ders seç">{filteredSubjects.map(s => <button type="button" key={s.id} aria-pressed={selSubject === s.id} className={`plan-chip ${selSubject === s.id ? 'is-selected' : ''}`} style={{ '--chip-color': selectedExam?.color || '#4269a8' } as CSSProperties} onClick={() => { setSelSubject(s.id); setSelResource('') }}>{s.name}</button>)}</div>}
+    </fieldset>
+    {selSubject && filteredResources.length > 0 && <label>Kaynak <span>isteğe bağlı</span><select value={selResource} onChange={e => setSelResource(e.target.value)}><option value="">Kaynak seçme</option>{filteredResources.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
+    <label>Not / Başlık <span>isteğe bağlı</span><input value={selTitle} onChange={e => setSelTitle(e.target.value)} placeholder="Örn. konu tekrarı veya 30 kelime" /></label>
+    <fieldset className="plan-field"><legend>Çalışma süresi <span className="plan-legend-value">{planDuration(totalFormMinutes)}</span></legend>
+      <div className="plan-chips" role="group" aria-label="Hazır süreler">{[15, 30, 45, 60, 90, 120].map(m => <button type="button" key={m} aria-pressed={totalFormMinutes === m} className={`plan-chip plan-chip-time ${totalFormMinutes === m ? 'is-selected' : ''}`} onClick={() => setFormMinutes(m)}>{planDuration(m)}</button>)}</div>
+      <div className="plan-duration"><label><input aria-label="Saat" type="number" min={0} max={12} value={selHours} onChange={e => setSelHours(Math.max(0, Number(e.target.value) || 0))} /><span>saat</span></label><label><input aria-label="Dakika" type="number" min={0} max={59} step={5} value={selMinutes} onChange={e => setSelMinutes(Math.max(0, Number(e.target.value) || 0))} /><span>dakika</span></label></div>
+    </fieldset>
+    <button className="plan-submit" disabled={!selSubject || saving || totalFormMinutes <= 0}><Plus size={16} />{saving ? 'Ekleniyor…' : `${dayNames[selectedDay - 1]} gününe ekle`}</button>
+  </form>
 
   return (
     <div className="weekly-plan">
-      <header className="plan-header"><div><p className="plan-eyebrow">HAFTANI DÜZENLE</p><h1>Haftalık Plan</h1><p>Çalışmalarını gün gün planla, hedeflerine yer aç.</p></div><div className="plan-actions plan-desktop"><button onClick={handleCopyLastWeek}><Copy size={16}/>Geçen haftayı kopyala</button><button onClick={loadExamplePlan}><Database size={16}/>Örnek planı yükle</button></div></header>
-      <section className="plan-week-picker" aria-label="Hafta seçimi"><button onClick={prevWeek} aria-label="Önceki hafta"><ChevronLeft size={18}/></button><div><span>SEÇİLİ HAFTA</span><strong>{formatDateTR(weekStart)} — {formatDateTR(weekEnd)}</strong></div><button onClick={nextWeek} aria-label="Sonraki hafta"><ChevronRight size={18}/></button></section>
-      <div className="plan-days" role="tablist" aria-label="Haftanın günleri">{dayShort.map((d,i)=>{
-        const dayNum=i+1;const date=new Date(weekStart);date.setDate(date.getDate()+i);const dateStr=formatDate(date);const regular=items.filter(p=>p.day_of_week===dayNum);const videos=videoItems.filter(p=>p.date===dateStr);const minutes=regular.reduce((sum,p)=>sum+p.planned_minutes,0)+videos.reduce((sum,v)=>sum+v.video_count*((resources.find(r=>r.id===v.resource_id) as any)?.avg_video_duration||0),0);const count=regular.length+videos.length;const off=dayNum===offDay;
-        return <button key={d} role="tab" id={`plan-tab-${dayNum}`} aria-selected={selectedDay===dayNum} aria-controls="plan-day-content" disabled={off} onClick={()=>setSelectedDay(dayNum)} className={`${selectedDay===dayNum?'is-active':''} ${off?'is-off':''}`}><span className="plan-day-name">{d}</span><strong>{date.getDate()}</strong><span>{off?'Dinlenme':count?`${count} çalışma`:'Plan yok'}</span><small>{off?'—':planDuration(minutes)}</small></button>
-      })}</div>
+      <header className="plan-header">
+        <div><p className="plan-eyebrow">HAFTANI DÜZENLE</p><h1>Haftalık Plan</h1><p>Çalışmalarını gün gün planla, hedeflerine yer aç.</p></div>
+        <div className="plan-actions">
+          <button type="button" onClick={() => void handleCopyLastWeek()}><Copy size={16} />Geçen haftayı kopyala</button>
+          <details className="plan-more">
+            <summary aria-label="Diğer işlemler" title="Diğer işlemler"><MoreHorizontal size={18} /></summary>
+            <div className="plan-more-menu"><button type="button" onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; void loadExamplePlan() }}><Database size={16} />Örnek planı yükle</button></div>
+          </details>
+        </div>
+      </header>
+
+      <section className="plan-toolbar" aria-label="Hafta seçimi">
+        <div className="plan-week-picker">
+          <button type="button" onClick={prevWeek} aria-label="Önceki hafta"><ChevronLeft size={18} /></button>
+          <div><span>{isCurrentWeek ? 'BU HAFTA' : 'SEÇİLİ HAFTA'}</span><strong>{formatDateTR(weekStart)} — {formatDateTR(weekEnd)}</strong></div>
+          <button type="button" onClick={nextWeek} aria-label="Sonraki hafta"><ChevronRight size={18} /></button>
+          {!isCurrentWeek && <button type="button" className="plan-today-button" onClick={goThisWeek}>Bu hafta</button>}
+        </div>
+        <dl className="plan-week-stats">
+          <div><dt>Toplam süre</dt><dd>{planDuration(weekMinutes)}</dd></div>
+          <div><dt>Çalışma</dt><dd>{weekCount}</dd></div>
+          <div><dt>Aktif gün</dt><dd>{activeDays}/7</dd></div>
+        </dl>
+      </section>
+
+      <div className="plan-days" role="tablist" aria-label="Haftanın günleri">{daySummaries.map(d =>
+        <button key={d.short} type="button" role="tab" id={`plan-tab-${d.dayNum}`} aria-selected={selectedDay === d.dayNum} aria-controls="plan-day-content" disabled={d.off} onClick={() => setSelectedDay(d.dayNum)} className={`${selectedDay === d.dayNum ? 'is-active' : ''} ${d.off ? 'is-off' : ''} ${d.today ? 'is-today' : ''}`}>
+          <span className="plan-day-name">{d.today ? 'Bugün' : d.short}</span>
+          <strong>{d.date.getDate()}</strong>
+          <span>{d.off ? 'Dinlenme' : d.count ? `${d.count} çalışma` : 'Plan yok'}</span>
+          <small>{d.off ? '—' : planDuration(d.minutes)}</small>
+          {!d.off && <span className="plan-day-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, d.minutes / maxDayMinutes * 100)}%` }} /></span>}
+        </button>)}
+      </div>
+
       <div className="plan-grid">
         <section className="plan-card plan-day-content" id="plan-day-content" role="tabpanel" aria-labelledby={`plan-tab-${selectedDay}`}>
-          <div className="plan-card-head"><div><p className="plan-eyebrow">GÜNLÜK PROGRAM</p><h2>{dayNames[selectedDay-1]}</h2></div><span className="plan-total"><Clock size={15}/>{planDuration(dayTotalMin)}</span></div>
-          <div className="plan-list">{selectedDay===offDay?<div className="plan-empty"><Calendar size={28}/><h3>Dinlenme günü</h3><p>Bugün kendine zaman ayır.</p></div>:dayItems.length===0?<div className="plan-empty"><Calendar size={28}/><h3>Günün planı henüz boş</h3><p>Eklediğin dersler ve video planların burada sıralanır.</p></div>:dayItems.map((item,index)=>{const exam=getExamForSubject(item.subject_id);const video=!!(item as any).isVideo;const Icon=video?PlayCircle:examIcons[exam?.name||'']||Target;return <div key={item.id} className="plan-row"><span className="plan-row-index">{String(index+1).padStart(2,'0')}</span><span className="plan-row-icon"><Icon size={18}/></span><div className="plan-row-copy"><strong>{item.title||getSubjectName(item.subject_id)||'Çalışma'}</strong><span>{getResourceName(item.resource_id)||exam?.name||'Genel çalışma'}</span></div><div className="plan-row-time"><small>{video?'Video':'Ders'}</small><strong>{planDuration(item.planned_minutes)}</strong></div><button className="plan-delete plan-desktop" onClick={()=>handleDelete(item.id)} aria-label={`${item.title||getSubjectName(item.subject_id)} planını sil`} title="Plan maddesini sil"><Trash2 size={16}/></button></div>})}</div>
+          <div className="plan-card-head"><div><p className="plan-eyebrow">GÜNLÜK PROGRAM</p><h2>{dayNames[selectedDay - 1]} <small className="plan-head-date">{formatDateTR(daySummaries[selectedDay - 1].date)}</small></h2></div><span className="plan-total"><Clock size={15} />{planDuration(dayTotalMin)}</span></div>
+          <div className="plan-list">{selectedDay === offDay ? <div className="plan-empty"><Calendar size={28} /><h3>Dinlenme günü</h3><p>Bugün kendine zaman ayır.</p></div> : dayItems.length === 0 ? <div className="plan-empty"><Calendar size={28} /><h3>Günün planı henüz boş</h3><p>Sağdaki formdan ders ekleyebilir veya geçen haftayı kopyalayabilirsin.</p></div> : dayItems.map((item, index) => {
+            const exam = getExamForSubject(item.subject_id); const video = !!(item as any).isVideo; const Icon = video ? PlayCircle : examIcons[exam?.name || ''] || Target
+            const color = exam?.color || '#7188a7'
+            return <div key={item.id} className="plan-row" style={{ '--row-color': color } as CSSProperties}>
+              <span className="plan-row-index">{String(index + 1).padStart(2, '0')}</span>
+              <span className="plan-row-icon"><Icon size={18} /></span>
+              <div className="plan-row-copy"><strong>{item.title || getSubjectName(item.subject_id) || 'Çalışma'}</strong><span>{[item.title ? getSubjectName(item.subject_id) : '', getResourceName(item.resource_id)].filter(Boolean).join(' · ') || exam?.name || 'Genel çalışma'}</span></div>
+              <div className="plan-row-time"><small className={`plan-kind ${video ? 'is-video' : ''}`}>{video ? 'Video' : exam?.name || 'Ders'}</small><strong>{item.planned_minutes ? planDuration(item.planned_minutes) : '—'}</strong></div>
+              <button type="button" className="plan-delete" onClick={() => void handleDelete(item.id)} aria-label={`${item.title || getSubjectName(item.subject_id)} planını sil`} title="Plan maddesini sil"><Trash2 size={16} /></button>
+            </div>
+          })}</div>
           <div className="plan-list-footer"><span>{dayItems.length} çalışma</span><span>Günlük hedef <b>{planDuration(dayTotalMin)}</b></span></div>
         </section>
-        <section className="plan-card plan-form-card plan-desktop"><div className="plan-card-head"><div><p className="plan-eyebrow">PLANINA EKLE</p><h2>Yeni çalışma</h2></div><Plus size={20}/></div>{selectedDay===offDay?<div className="plan-empty"><p>Dinlenme günü için çalışma eklenemez.</p></div>:<form className="plan-form" onSubmit={e=>{e.preventDefault();handleAdd()}}>
-          <label>Sınav<select value={selExam} onChange={e=>{setSelExam(e.target.value);setSelSubject('');setSelResource('')}}><option value="">Sınav seç</option>{exams.map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}</select></label>
-          <label>Ders<select value={selSubject} disabled={!selExam} onChange={e=>{setSelSubject(e.target.value);setSelResource('')}}><option value="">Ders seç</option>{filteredSubjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label>Kaynak <span>isteğe bağlı</span><select value={selResource} disabled={!selSubject} onChange={e=>setSelResource(e.target.value)}><option value="">Kaynak seç</option>{filteredResources.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          <label>Not / Başlık <span>isteğe bağlı</span><input value={selTitle} onChange={e=>setSelTitle(e.target.value)} placeholder="Örn. konu tekrarı veya 30 kelime"/></label>
-          <fieldset><legend>Çalışma süresi</legend><div className="plan-duration"><label><input aria-label="Saat" type="number" min={0} value={selHours} onChange={e=>setSelHours(Number(e.target.value))}/><span>saat</span></label><label><input aria-label="Dakika" type="number" min={0} step={5} value={selMinutes} onChange={e=>setSelMinutes(Number(e.target.value))}/><span>dakika</span></label></div></fieldset>
-          <button className="plan-submit" disabled={!selSubject||saving}><Plus size={16}/>{saving?'Ekleniyor…':'Plana ekle'}</button>
-        </form>}</section>
+        <section className="plan-card plan-form-card" aria-labelledby="plan-form-title"><div className="plan-card-head"><div><p className="plan-eyebrow">PLANINA EKLE · {dayNames[selectedDay - 1].toLocaleUpperCase('tr-TR')}</p><h2 id="plan-form-title">Yeni çalışma</h2></div><Plus size={20} /></div>{selectedDay === offDay ? <div className="plan-empty"><p>Dinlenme günü için çalışma eklenemez.</p></div> : formFields}</section>
       </div>
     </div>
   )

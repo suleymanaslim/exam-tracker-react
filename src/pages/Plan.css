@@ -2,3 +2,58 @@
 @media(max-width:1099px){.plan-grid{grid-template-columns:1fr}.plan-header{align-items:flex-start;flex-direction:column}.plan-form{display:grid;grid-template-columns:1fr 1fr;gap:18px}.plan-form .plan-submit{grid-column:1/-1}}
 @media(max-width:767px){.weekly-plan{padding:4px 0 24px;gap:18px}.weekly-plan h1{font-size:26px}.plan-desktop{display:none!important}.plan-days{gap:4px}.plan-days button{padding:10px 2px;border-radius:10px}.plan-days span:not(.plan-day-name){font-size:10px}.plan-days small{font-size:10px}.plan-days strong{font-size:20px}.plan-days .plan-day-name{font-size:12px}.plan-card-head{padding:18px 16px}.plan-list{padding:0 16px}.plan-row{gap:9px}.plan-row-index{display:none}.plan-row-icon{width:28px;height:28px}.plan-row-copy strong{font-size:14px}.plan-row-copy span{font-size:12px}.plan-row-time strong{font-size:12px}.plan-list-footer{padding:14px 16px}.plan-week-picker{gap:10px}.plan-week-picker strong{font-size:15px}}
 @media(max-width:380px){.plan-row-icon{display:none}.plan-days small{font-size:9px}.plan-days span:not(.plan-day-name){font-size:9px}.plan-total{font-size:12px}.weekly-plan h2{font-size:19px}}
+
+/* ── Haftalık plan v2 ── */
+.plan-actions{align-items:center}
+.plan-more{position:relative}
+.plan-more>summary{list-style:none;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid #e1e7ee;border-radius:10px;background:#fff;color:#526a87;cursor:pointer}
+.plan-more>summary::-webkit-details-marker{display:none}
+.plan-more>summary:hover{background:#f7f9fc}
+.plan-more>summary:focus-visible{outline:2px solid #4269a8;outline-offset:3px}
+.plan-more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:210px;background:#fff;border:1px solid #e3e9f0;border-radius:12px;box-shadow:0 12px 30px -12px rgba(36,53,74,.25);padding:6px}
+.plan-more-menu button{width:100%;justify-content:flex-start;border:0;min-height:38px}
+.plan-toolbar{display:flex;align-items:stretch;gap:14px;flex-wrap:wrap}
+.plan-toolbar .plan-week-picker{flex:1 1 360px;justify-content:space-between}
+.plan-today-button{width:auto!important;padding:0 14px;font-size:13px;font-weight:600;background:#edf2f8!important;color:#365c96!important}
+.plan-week-stats{display:flex;gap:10px;margin:0;flex:1 1 320px}
+.plan-week-stats>div{flex:1;background:#fff;border:1px solid #e3e9f0;border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.plan-week-stats dt{font-size:11px;letter-spacing:.6px;color:#718096;text-transform:uppercase}
+.plan-week-stats dd{margin:0;font-size:18px;font-weight:600;color:#24354a;font-variant-numeric:tabular-nums;white-space:nowrap}
+.plan-days button{position:relative;transition:border-color .15s,background .15s,box-shadow .15s}
+.plan-days button.is-today:not(.is-active){border-color:#b9cbe5}
+.plan-days button.is-today .plan-day-name{color:#365c96;font-weight:600}
+.plan-day-meter{display:block;width:70%;height:4px;border-radius:4px;background:#edf0f4;margin-top:4px;overflow:hidden}
+.plan-day-meter i{display:block;height:100%;border-radius:4px;background:#7f9cc8}
+.plan-days button.is-active .plan-day-meter{background:#dfe7f2}
+.plan-days button.is-active .plan-day-meter i{background:#4269a8}
+.plan-head-date{font-size:14px;font-weight:400;color:#718096;margin-left:6px}
+.plan-row{border-left:3px solid var(--row-color,#e3e9f0);padding-left:12px;margin-left:-12px}
+.plan-row-icon{color:var(--row-color,#7188a7);background:color-mix(in srgb,var(--row-color,#7188a7) 12%,#fff)}
+.plan-kind{padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--row-color,#7188a7) 12%,#fff);color:color-mix(in srgb,var(--row-color,#526a87) 70%,#24354a)!important;font-weight:600}
+.plan-kind.is-video{background:#eef4fb;color:#365c96!important}
+.plan-delete{opacity:.55;transition:opacity .15s}
+.plan-row:hover .plan-delete,.plan-delete:focus-visible{opacity:1}
+.plan-field{border:0;margin:0;padding:0;min-width:0}
+.plan-field legend{margin-bottom:8px;display:flex;align-items:center;gap:8px;width:100%}
+.plan-legend-value{margin-left:auto;font-weight:600;color:#365c96;font-size:13px}
+.plan-hint{font-size:13px;color:#8996a7}
+.plan-chips{display:flex;flex-wrap:wrap;gap:8px}
+.plan-chips-scroll{max-height:168px;overflow-y:auto;padding:2px}
+.plan-chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #e1e7ee;background:#fff;color:#3c4f66;font-size:13px;line-height:1.3;text-align:left;transition:background .15s,border-color .15s,color .15s}
+.plan-chip:hover{border-color:color-mix(in srgb,var(--chip-color,#4269a8) 55%,#fff);background:#f8fafd}
+.plan-chip.is-selected{background:color-mix(in srgb,var(--chip-color,#4269a8) 14%,#fff);border-color:var(--chip-color,#4269a8);color:#24354a;font-weight:600}
+.plan-chip-dot{width:9px;height:9px;border-radius:50%;background:var(--chip-color,#4269a8);flex-shrink:0}
+.plan-chip-time{min-width:64px;justify-content:center}
+.plan-field .plan-duration{margin-top:10px}
+.plan-submit:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:1099px){.plan-form{display:flex;flex-direction:column}}
+@media(max-width:767px){.plan-toolbar{flex-direction:column;gap:10px}
+.plan-toolbar .plan-week-picker,.plan-week-stats{flex:none}
+.plan-week-stats>div{padding:8px 10px}
+.plan-week-stats dd{font-size:15px}
+.plan-form{padding:18px 16px}
+.plan-delete{opacity:1}
+.plan-row{padding-left:9px;margin-left:-9px}
+.plan-head-date{display:block;margin:0;font-size:13px}
+}
+.plan-row:last-child{border-bottom:0;border-left:3px solid var(--row-color,#e3e9f0)}
