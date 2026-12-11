@@ -62,17 +62,25 @@ try {
   await go('/study')
   // Hazır sayaçlar artık radyo düğmesi gibi davranan çiplerdir.
   const picker = page.getByRole('radiogroup', { name: 'Hazır Pomodoro sayacı' })
-  const choose = id => picker.locator(`[data-preset-id="${id}"]`).click()
-  const chosen = () => picker.locator('[role="radio"][aria-checked="true"]').getAttribute('data-preset-id')
-  await picker.waitFor(); await page.waitForFunction(() => !document.querySelector('[aria-label="Hazır Pomodoro sayacı"] [data-preset-id]').disabled)
+  // Mod/sayaç seçenekleri özet satırındaki düğmeyle açılır; seçim yapınca kapanır.
+  const openSetup = async () => {
+    const toggle = page.getByRole('button', { name: 'Mod / sayaç değiştir' })
+    await toggle.or(picker).first().waitFor()
+    if (await toggle.isVisible()) await toggle.click()
+    await picker.waitFor()
+  }
+  const choose = async id => { await openSetup(); await picker.locator(`[data-preset-id="${id}"]`).click() }
+  const chosen = async () => { await openSetup(); return picker.locator('[role="radio"][aria-checked="true"]').getAttribute('data-preset-id') }
+  await openSetup(); await page.waitForFunction(() => !document.querySelector('[aria-label="Hazır Pomodoro sayacı"] [data-preset-id]').disabled)
   failNext = true
   await choose(id)
   await page.getByRole('alert').waitFor()
   assert.equal(await chosen(), 'long', 'failed selection keeps the previous choice')
   await choose(id)
-  await page.waitForFunction(id => document.querySelector(`[aria-label="Hazır Pomodoro sayacı"] [data-preset-id="${id}"]`)?.getAttribute('aria-checked') === 'true', id)
   await page.waitForFunction(() => document.querySelector('[role="timer"]').textContent.replace(/\s/g,'') === '01:00:00')
-  await page.reload(); await picker.waitFor()
+  assert.equal(await chosen(), id, 'saved choice is selected')
+  assert.match(await page.locator('.study-setup-summary').innerText(), /Derin çalışma/, 'summary shows the chosen timer')
+  await page.reload(); await openSetup()
   assert.equal(await chosen(), id, 'choice persists through reload')
   await page.getByRole('button', { name: 'Serbest çalışma', exact: true }).click()
   await page.getByRole('radiogroup', { name: 'Sınav', exact: true }).getByRole('radio', { name: 'AGS' }).click()
@@ -104,7 +112,7 @@ try {
   assert.equal(user.user_metadata.pomodoro_preferences.selectedId, 'long')
   await page.evaluate(uid => localStorage.removeItem(`examtracker-timer-v1:${uid}`), uid)
   await page.goto(origin + '/study')
-  await picker.waitFor(); await page.waitForFunction(() => document.querySelector('[role="timer"]').textContent.replace(/\s/g,'') === '50:00')
+  await openSetup(); await page.waitForFunction(() => document.querySelector('[role="timer"]').textContent.replace(/\s/g,'') === '50:00')
   await choose('short')
   await page.waitForFunction(() => document.querySelector('[role="timer"]').textContent.replace(/\s/g,'') === '25:00')
   await go('/')
@@ -112,19 +120,19 @@ try {
   assert.equal(await page.getByLabel('Oturum', { exact: true }).inputValue(), 'short', 'dashboard uses the same choice')
   for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto(origin + '/study'); await picker.waitFor()
+    await page.goto(origin + '/study'); await openSetup()
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `no page overflow at ${width}px`)
     if (width === 375) await page.screenshot({ path: '/tmp/pomodoro-presets-mobile.png', fullPage: true })
-    const bounds = await picker.boundingBox(); assert.ok(bounds.width > 100 && bounds.x >= 0 && bounds.x + bounds.width <= width)
+    await openSetup(); const bounds = await picker.boundingBox(); assert.ok(bounds.width > 100 && bounds.x >= 0 && bounds.x + bounds.width <= width)
   }
   // A fresh sign-in receives the saved account metadata; another account gets
   // its own defaults, not the first account's custom timers or selection.
   const sessionFor = account => ({ access_token: 'fixture', refresh_token: 'refresh', expires_at: Math.floor(Date.now() / 1000) + 86400, token_type: 'bearer', user: account })
   await page.evaluate(session => { localStorage.clear(); localStorage.setItem('sb-exam-test-auth-token', JSON.stringify(session)) }, sessionFor(user))
-  await page.goto(origin + '/study'); await picker.waitFor()
+  await page.goto(origin + '/study'); await openSetup()
   assert.equal(await chosen(), 'short', 'new sign-in restores the account choice')
   await page.evaluate(session => { localStorage.clear(); localStorage.setItem('sb-exam-test-auth-token', JSON.stringify(session)) }, sessionFor({ ...user, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'other@example.com', user_metadata: { display_name: 'Other' } }))
-  await page.goto(origin + '/study'); await picker.waitFor()
+  await page.goto(origin + '/study'); await openSetup()
   assert.equal(await chosen(), 'long', 'another account has an independent default')
   assert.equal(await picker.locator('[data-preset-id]').count(), 2)
   assert.deepEqual(errors, [])

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { pomodoroMode, type PomodoroPreset } from '../../lib/pomodoroPresets'
-import { BookOpenCheck, Brain, FileCheck2, History, Settings2, Timer, X } from 'lucide-react'
+import { BookOpenCheck, Brain, ChevronDown, FileCheck2, History, Settings2, Timer, X } from 'lucide-react'
 import type { Exam, Subject, Resource, PomodoroSettings, SessionMode, SelectionSource } from './types'
 
 interface Props {
@@ -44,19 +44,35 @@ export default function SessionSetup({ mode, source, examId, subjectId, resource
   const subject = subjects.find(item => item.id === subjectId)
   const exam = exams.find(item => item.id === examId)
   const [changingSubject, setChangingSubject] = useState(false)
+  // Mod/sayaç seçimi sürekli ekranda durmasın: özet satırı + isteğe bağlı açılan panel.
+  const [setupOpen, setSetupOpen] = useState(false)
+  const activePreset = presets.find(preset => preset.id === selectedPresetId)
+  const ActiveIcon = MODES.find(option => option.key === family)!.icon
+  const summary = family === 'stopwatch' ? { title: 'Kronometre', meta: 'Süre sınırı yok, istediğinde bitir' }
+    : family === 'questions' ? { title: 'Soru çöz', meta: 'Süre tutulur, bitince soru sayısını girersin' }
+    : mode === 'manual' ? { title: 'Odak · Kesintisiz', meta: `${blocks * settings.long_focus_minutes} dk, molasız` }
+    : { title: `Odak · ${activePreset?.name || 'Pomodoro'}`, meta: activePreset ? `${activePreset.focusMinutes} dk odak · ${activePreset.breakMinutes ? `${activePreset.breakMinutes} dk mola` : 'molasız'}` : '' }
   const showPicker = !subject || changingSubject
   const recent = recentSubjectIds.map(id => subjects.find(item => item.id === id)).filter((item): item is Subject => !!item && item.id !== subjectId).slice(0, 3)
   const examColor = (id: string) => exams.find(item => item.id === id)?.color || 'var(--study-accent)'
   const pickSubject = (item: Subject) => { if (item.exam_id !== examId) onExam(item.exam_id); onSubject(item.id); setChangingSubject(false) }
 
   return <div className="study-session-setup">
+    <div className={`study-setup-summary ${setupOpen ? 'is-open' : ''} ${family === 'questions' ? 'is-question' : ''}`}>
+      <span className="study-setup-summary-icon"><ActiveIcon size={17} aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1"><strong>{summary.title}</strong><small>{summary.meta}</small></span>
+      <button type="button" className="study-setup-toggle" aria-expanded={setupOpen} aria-controls="study-setup-panel" onClick={() => setSetupOpen(value => !value)} aria-label={setupOpen ? 'Kapat' : 'Mod / sayaç değiştir'}>
+        {setupOpen ? 'Kapat' : <><span className="study-toggle-long">Mod / sayaç değiştir</span><span className="study-toggle-short">Değiştir</span></>} <ChevronDown size={14} aria-hidden="true" className={setupOpen ? 'rotate-180' : ''} />
+      </button>
+    </div>
+    {setupOpen && <div id="study-setup-panel" className="study-setup-panel">
     <div className="study-mode-cards" role="group" aria-label="Çalışma modu">
       {MODES.map(option => {
         const Icon = option.icon
         const selected = option.key !== 'mock' && family === option.key
         return <button type="button" key={option.key} aria-pressed={option.key === 'mock' ? undefined : selected}
           className={`study-mode-card ${selected ? 'is-selected' : ''} ${option.key === 'questions' ? 'is-question' : ''}`}
-          onClick={() => { if (option.key === 'mock') onTimedMockExam(); else if (family !== option.key) onMode(option.key === 'focus' ? pomodoroMode(selectedPresetId) : option.key) }}>
+          onClick={() => { if (option.key === 'mock') onTimedMockExam(); else { if (family !== option.key) onMode(option.key === 'focus' ? pomodoroMode(selectedPresetId) : option.key); if (option.key !== 'focus') setSetupOpen(false) } }}>
           <Icon size={18} aria-hidden="true" />
           <span className="study-mode-card-label">{option.label}</span>
           <span className="study-mode-card-hint">{option.hint}</span>
@@ -81,7 +97,7 @@ export default function SessionSetup({ mode, source, examId, subjectId, resource
           const checked = mode !== 'manual' && selectedPresetId === preset.id
           return <button type="button" role="radio" key={preset.id} data-preset-id={preset.id} aria-checked={checked} disabled={presetBusy}
             className={`study-chip ${checked ? 'is-selected' : ''}`}
-            onClick={() => { if (preset.id !== selectedPresetId) onPreset(preset.id); else if (mode === 'manual') onMode(pomodoroMode(preset.id)) }}>
+            onClick={() => { if (preset.id !== selectedPresetId) onPreset(preset.id); else if (mode === 'manual') onMode(pomodoroMode(preset.id)); setSetupOpen(false) }}>
             <span className="study-chip-title">{preset.name}</span>
             <span className="study-chip-meta">{preset.focusMinutes} dk · {preset.breakMinutes ? `${preset.breakMinutes} dk mola` : 'molasız'}</span>
           </button>
@@ -92,8 +108,9 @@ export default function SessionSetup({ mode, source, examId, subjectId, resource
         </button>
       </div>
       {mode === 'manual' && <div className="study-chip-row mt-2" role="radiogroup" aria-label="Kesintisiz odak süresi">
-        {[1, 2, 3, 4, 5].map(count => <button type="button" role="radio" key={count} aria-checked={blocks === count} className={`study-chip study-chip-small ${blocks === count ? 'is-selected' : ''}`} onClick={() => onBlocks(count)}>{count * settings.long_focus_minutes} dk</button>)}
+        {[1, 2, 3, 4, 5].map(count => <button type="button" role="radio" key={count} aria-checked={blocks === count} className={`study-chip study-chip-small ${blocks === count ? 'is-selected' : ''}`} onClick={() => { onBlocks(count); setSetupOpen(false) }}>{count * settings.long_focus_minutes} dk</button>)}
       </div>}
+    </div>}
     </div>}
     {presetError && <p role="alert" className="mt-2 text-xs text-red-700">{presetError}</p>}
 
