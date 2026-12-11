@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import {
   AlertTriangle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCopy, FileJson, History, Info,
@@ -21,7 +21,7 @@ import type { ImportHistoryRow, ImportSummary } from '../lib/weeklyPlanData'
 import exampleJson from '../../docs/weekly-plan.example.json?raw'
 import './Plan.css'
 import './Admin.css'
-import './AdhdWeekPlan.css'
+import './AdminTools.css'
 import './WeeklyPlanImport.css'
 
 interface Profile { id: string; display_name: string | null; email: string | null; role: string | null }
@@ -34,18 +34,23 @@ export default function WeeklyPlanImport() {
   const { isAdmin, impersonatedUserId } = useAdminStore()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const [handoff] = useState(() => {
+    const state = location.state as { draft?: string; week?: string } | null
+    return state?.draft ? { draft: state.draft, week: state.week && /^\d{4}-\d{2}-\d{2}$/.test(state.week) ? state.week : null } : null
+  })
   const [adminId, setAdminId] = useState<string | null>(null)
   const [profiles, setProfiles] = useState<Profile[]>([])
   const userId = params.get('user') || impersonatedUserId || adminId || ''
-  const [monday, setMonday] = useState(() => localDayKey(mondayOf(new Date(Date.now() + 4 * 86_400_000))))
+  const [monday, setMonday] = useState(() => handoff?.week || localDayKey(mondayOf(new Date(Date.now() + 4 * 86_400_000))))
   const [ctx, setCtx] = useState<PlannerContext | null>(null)
   const [problem, setProblem] = useState('')
   const [loading, setLoading] = useState(false)
-  const [tab, setTab] = useState<Tab>('auto')
+  const [tab, setTab] = useState<Tab>(handoff ? 'json' : 'auto')
   const [level, setLevel] = useState<PlanLevel>('i+1')
   const [studyDays, setStudyDays] = useState(6)
   const [videoShare, setVideoShare] = useState(50)
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(handoff?.draft || '')
   const [origin, setOrigin] = useState<'json' | 'suggested'>('json')
   const [autoNotes, setAutoNotes] = useState<Insight[]>([])
   const [checked, setChecked] = useState<{ key: string; summary: ImportSummary } | null>(null)
@@ -56,6 +61,8 @@ export default function WeeklyPlanImport() {
   const [history, setHistory] = useState<ImportHistoryRow[]>([])
 
   useEffect(() => { if (!isAdmin) navigate('/') }, [isAdmin, navigate])
+  // Haftalık Değerlendirme'den gelen Claude planı JSON alanına yazılır; geçmişte tekrar uygulanmasın diye state temizlenir.
+  useEffect(() => { if (handoff?.draft) navigate(`${location.pathname}${location.search}`, { replace: true, state: null }) }, [handoff, location.pathname, location.search, navigate])
   useEffect(() => {
     if (!isAdmin) return
     void getCurrentUser().then(({ data: { user } }) => {
@@ -172,7 +179,7 @@ export default function WeeklyPlanImport() {
   const weekQuestions = preview?.questions.filter(q => q.period === 'week') || []
 
   return (
-    <div className="weekly-plan adhd-plan-page wpi-page">
+    <div className="weekly-plan wpi-page">
       <header className="plan-header">
         <div>
           <p className="plan-eyebrow">YALNIZCA ADMİN</p>
@@ -181,7 +188,7 @@ export default function WeeklyPlanImport() {
         </div>
       </header>
 
-      <section className="adhd-plan-person" aria-label="Kişi seçimi">
+      <section className="admin-tool-person" aria-label="Kişi seçimi">
         <label>Kişi
           <select aria-label="Kişi" value={userId} onChange={event => setParams({ user: event.target.value })}>
             {profiles.map(profile => <option key={profile.id} value={profile.id}>{profileNameLabel(profile.display_name, profile.email)}{profile.id === adminId ? ' · ben' : ''}</option>)}
@@ -195,9 +202,9 @@ export default function WeeklyPlanImport() {
         <button type="button" onClick={() => setMonday(addDays(monday, 7))} aria-label="Sonraki hafta"><ChevronRight size={18} /></button>
       </section>
 
-      {problem && <p className="adhd-plan-message is-error" role="alert">{problem}</p>}
-      {message && <p className={`adhd-plan-message ${message.tone === 'ok' ? 'is-ok' : 'is-error'}`} role="status">{message.text}</p>}
-      {loading && !ctx && <p className="adhd-plan-hint" role="status">Bağlam hazırlanıyor…</p>}
+      {problem && <p className="admin-tool-message is-error" role="alert">{problem}</p>}
+      {message && <p className={`admin-tool-message ${message.tone === 'ok' ? 'is-ok' : 'is-error'}`} role="status">{message.text}</p>}
+      {loading && !ctx && <p className="admin-tool-hint" role="status">Bağlam hazırlanıyor…</p>}
 
       {ctx && <>
         <section className="wpi-levels" aria-label="Günlük süre seviyesi">
@@ -263,7 +270,7 @@ export default function WeeklyPlanImport() {
 
           <div className="wpi-body">
             {tab === 'auto' && <div className="wpi-auto">
-              <p className="adhd-plan-hint">Seçili seviye ({level}, günde {minutesLabel(selectedOption?.minutes || 0)}) ile her gün aynı süreli bir hafta kurulur. Video izlenen dersten ertesi gün soru gelir; test kitabı biterse sıradaki aktif kaynağa geçilir.</p>
+              <p className="admin-tool-hint">Seçili seviye ({level}, günde {minutesLabel(selectedOption?.minutes || 0)}) ile her gün aynı süreli bir hafta kurulur. Video izlenen dersten ertesi gün soru gelir; test kitabı biterse sıradaki aktif kaynağa geçilir.</p>
               <div className="wpi-controls">
                 <label>Çalışma günü
                   <select value={studyDays} onChange={event => setStudyDays(Number(event.target.value))}>
@@ -276,13 +283,13 @@ export default function WeeklyPlanImport() {
               </div>
               <button type="button" className="plan-submit" onClick={suggest}><Wand2 size={16} />Öneriyi oluştur</button>
               {autoNotes.length > 0 && <ul className="wpi-insights is-compact">{autoNotes.map((n, i) => <li key={i} className={`is-${n.tone}`}>{toneIcon(n.tone)}<span>{n.text}</span></li>)}</ul>}
-              {draft && origin === 'suggested' && <p className="adhd-plan-hint">Öneri aşağıdaki JSON alanına yazıldı; istersen düzenle, sonra “Kontrol et”.</p>}
+              {draft && origin === 'suggested' && <p className="admin-tool-hint">Öneri aşağıdaki JSON alanına yazıldı; istersen düzenle, sonra “Kontrol et”.</p>}
             </div>}
 
             {tab === 'prompt' && <div className="wpi-prompt">
-              <p className="adhd-plan-hint">Bu prompt sitede saklanır. “Bağlamla kopyala”, kişinin kalan videolarını, soru kaynaklarını, çalışma ortalamasını ve geçen haftasını prompta ekler. Değişkenler: {'{{WEEK_START}} {{LEVEL}} {{DAILY_MINUTES}} {{STUDY_DAYS}} {{SUGGESTIONS}} {{CONTEXT_JSON}} {{SCHEMA_EXAMPLE}}'}</p>
+              <p className="admin-tool-hint">Bu prompt sitede saklanır. “Bağlamla kopyala”, kişinin kalan videolarını, soru kaynaklarını, çalışma ortalamasını ve geçen haftasını prompta ekler. Değişkenler: {'{{WEEK_START}} {{LEVEL}} {{DAILY_MINUTES}} {{STUDY_DAYS}} {{SUGGESTIONS}} {{CONTEXT_JSON}} {{SCHEMA_EXAMPLE}}'}</p>
               <textarea aria-label="Prompt şablonu" value={prompt} onChange={event => setPrompt(event.target.value)} rows={14} spellCheck={false} />
-              <div className="adhd-plan-toolbar">
+              <div className="admin-tool-toolbar">
                 <button type="button" className="is-primary" onClick={() => void copyPrompt()}><ClipboardCopy size={15} />Bağlamla kopyala</button>
                 <button type="button" disabled={prompt === promptSaved} onClick={() => void storePrompt(prompt)}><Save size={15} />Kaydet</button>
                 <button type="button" onClick={() => void storePrompt(null)}><RotateCcw size={15} />Varsayılana dön</button>
@@ -295,9 +302,9 @@ export default function WeeklyPlanImport() {
               <textarea id="wpi-json" value={draft} rows={14} spellCheck={false} placeholder='{ "format": "examtracker.weekly-plan", "week_start": "…", "videos": [ … ], "questions": [ … ] }'
                 onChange={event => { setDraft(event.target.value); if (origin === 'suggested' && !event.target.value) setOrigin('json') }}
                 onPaste={() => setOrigin('json')} />
-              {parsed.error && <p className="adhd-plan-message is-error">{parsed.error}</p>}
-              {weekMismatch && <p className="adhd-plan-message is-error">JSON {parsed.plan!.week_start} haftası için; seçili hafta {monday}. Plan JSON’daki haftaya yazılır.</p>}
-              <div className="adhd-plan-toolbar">
+              {parsed.error && <p className="admin-tool-message is-error">{parsed.error}</p>}
+              {weekMismatch && <p className="admin-tool-message is-error">JSON {parsed.plan!.week_start} haftası için; seçili hafta {monday}. Plan JSON’daki haftaya yazılır.</p>}
+              <div className="admin-tool-toolbar">
                 <button type="button" className="is-primary" disabled={!parsed.plan || busy} onClick={() => void check()}><CheckCircle2 size={15} />Kontrol et</button>
                 <button type="button" onClick={() => { setDraft(exampleJson); setOrigin('json') }}><FileJson size={15} />Örnek JSON</button>
                 {draft && <button type="button" onClick={() => { setDraft(''); setAutoNotes([]) }}>Temizle</button>}
@@ -329,18 +336,18 @@ export default function WeeklyPlanImport() {
               </div>}
             </div>
             {preview.ok
-              ? <div className="adhd-plan-toolbar">
+              ? <div className="admin-tool-toolbar">
                   <button type="button" className="is-primary" disabled={busy} onClick={() => void apply('add')}><UploadCloud size={15} />Mevcut planın yanına ekle</button>
                   <button type="button" className="is-danger" disabled={busy} onClick={() => void apply('replace')}><RotateCcw size={15} />Haftayı bu planla değiştir</button>
                 </div>
-              : <p className="adhd-plan-message is-error">Hataları düzeltin; hata varken hiçbir şey kaydedilmez.</p>}
+              : <p className="admin-tool-message is-error">Hataları düzeltin; hata varken hiçbir şey kaydedilmez.</p>}
           </div>
         </section>}
 
         <section className="plan-card" aria-labelledby="wpi-sources">
           <div className="plan-card-head"><h2 id="wpi-sources">Soru kaynakları</h2><BookOpen size={18} /></div>
           <div className="wpi-body">
-            <p className="adhd-plan-hint">Her derste kaynaklar sırayla kullanılır. Biten test kitabını “bitti” yapın; öneri ve prompt sıradaki aktif kaynağa geçer. Yeni kaynak JSON’daki “resources” ile eklenir.</p>
+            <p className="admin-tool-hint">Her derste kaynaklar sırayla kullanılır. Biten test kitabını “bitti” yapın; öneri ve prompt sıradaki aktif kaynağa geçer. Yeni kaynak JSON’daki “resources” ile eklenir.</p>
             <ul className="wpi-sources">
               {ctx.question_sources.map(s => {
                 const subject = ctx.subjects.find(x => x.id === s.subject_id)
@@ -366,7 +373,7 @@ export default function WeeklyPlanImport() {
                     <strong>{formatTR(row.week_start)} haftası</strong>
                     <span>{new Date(row.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} · {row.origin === 'suggested' ? 'otomatik öneri' : 'JSON'} · {row.mode === 'replace' ? 'değiştirildi' : 'eklendi'} · {row.summary.totals?.videos ?? 0} video, {row.summary.totals?.questions ?? 0} soru</span>
                   </summary>
-                  <div className="adhd-plan-toolbar"><button type="button" onClick={() => { setDraft(JSON.stringify(row.payload, null, 2)); setOrigin('json'); setTab('json') }}>Düzenlemek için aç</button></div>
+                  <div className="admin-tool-toolbar"><button type="button" onClick={() => { setDraft(JSON.stringify(row.payload, null, 2)); setOrigin('json'); setTab('json') }}>Düzenlemek için aç</button></div>
                   <pre>{JSON.stringify(row.payload, null, 2)}</pre>
                 </details>
               </li>)}

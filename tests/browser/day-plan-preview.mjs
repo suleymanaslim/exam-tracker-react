@@ -41,7 +41,7 @@ try {
         : []
     } else if (name === 'question_plans' && url.searchParams.get('or')) {
       data = url.searchParams.get('or').includes('period.eq.day,date.eq.2026-12-07') ? [{ id: 'q1', period: 'day', note: 'Video soruları · Temel 5/6', target_questions: 40, date: '2026-12-07', subjects: { name: 'Sayısal Yetenek' }, resources: null }] : []
-    } else if (['adhd_mode_settings', 'pomodoro_settings'].includes(name)) data = null
+    } else if (name === 'pomodoro_settings') data = null
     const single = (request.headers().accept || '').includes('vnd.pgrst.object')
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(single && Array.isArray(data) ? (data[0] ?? null) : data) })
   })
@@ -53,7 +53,8 @@ try {
   assert.equal(await sidebar.getByRole('button', { name: 'Önceki gün' }).isDisabled(), true)
   await sidebar.getByRole('button', { name: 'Sonraki gün' }).click()
   await sidebar.getByRole('heading', { name: 'Yarının planı' }).waitFor()
-  await sidebar.getByText('Temel Matematik · Yedi Adımda · 4 video · ≈40 dk').waitFor()
+  await sidebar.locator('.study-task-tag', { hasText: 'Temel Matematik · Yedi Adımda' }).waitFor()
+  await sidebar.getByText('4 video · ≈40 dk').waitFor()
   await sidebar.getByText('Video soruları · Temel 5/6 · 40 soru').waitFor()
   assert.equal(await sidebar.getByText('Bugünkü Video').count(), 0)
   if (shots) await page.screenshot({ path: `${shots}/day-preview-tomorrow.png` })

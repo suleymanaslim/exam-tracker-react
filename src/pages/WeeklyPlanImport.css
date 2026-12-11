@@ -37,7 +37,7 @@
 .wpi-controls input[type=range]{accent-color:#4269a8;min-height:42px}
 .wpi-page textarea{width:100%;min-width:0;border:1px solid #e1e7ee;border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#24354a;background:#fbfcfd;resize:vertical}
 .wpi-page textarea:focus-visible{outline:2px solid #4269a8;outline-offset:2px}
-.wpi-page .adhd-plan-toolbar button.is-danger{border-color:#f3dadd;background:#fcf2f3}
+.wpi-page .admin-tool-toolbar button.is-danger{border-color:#f3dadd;background:#fcf2f3}
 .wpi-details summary{cursor:pointer;font-size:13px;color:#4269a8;font-weight:600}
 .wpi-page pre{margin:8px 0 0;max-height:360px;overflow:auto;padding:12px;border-radius:10px;background:#f4f6f9;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .wpi-issues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
@@ -69,7 +69,7 @@
 .wpi-history li{border:1px solid #e3e9f0;border-radius:10px;padding:10px 12px}
 .wpi-history summary{cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .wpi-history summary span{font-size:12px;color:#62748b}
-.wpi-history .adhd-plan-toolbar{margin-top:8px}
+.wpi-history .admin-tool-toolbar{margin-top:8px}
 @media(max-width:1023px){.wpi-grid{grid-template-columns:1fr}.wpi-levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.wpi-controls{grid-template-columns:1fr}.wpi-sources li{flex-wrap:wrap}.wpi-body{padding:14px}}
-.wpi-page .adhd-plan-toolbar button.is-primary,.wpi-page .adhd-plan-toolbar button.is-primary:hover{background:#4269a8;border-color:#4269a8;color:#fff}
+.wpi-page .admin-tool-toolbar button.is-primary,.wpi-page .admin-tool-toolbar button.is-primary:hover{background:#4269a8;border-color:#4269a8;color:#fff}

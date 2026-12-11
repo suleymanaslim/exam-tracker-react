@@ -14,9 +14,9 @@
     "test:plans": "node tests/browser/plan-flows.mjs",
     "test:question-notes": "node tests/browser/question-note-flows.mjs",
     "test:pomodoro-presets": "node tests/browser/pomodoro-presets.mjs",
-    "test:adhd": "node tests/browser/adhd-mode.mjs",
     "test:weekly-import": "node tests/browser/weekly-plan-import.mjs",
-    "test:day-preview": "node tests/browser/day-plan-preview.mjs"
+    "test:day-preview": "node tests/browser/day-plan-preview.mjs",
+    "test:weekly-review": "node tests/browser/weekly-review.mjs"
   },
   "dependencies": {
     "@fontsource/source-sans-3": "^5.3.0",

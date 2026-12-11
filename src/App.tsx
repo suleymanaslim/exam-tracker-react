@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
 
-import { Login, Dashboard, Plan, Study, History, Stats, Settings, Topics, MonthlyPlan, Admin, Results, VideoPlan, QuestionPlan, AdhdWeekPlan, WeeklyPlanImport } from './lib/routes'
+import { Login, Dashboard, Plan, Study, History, Stats, Settings, Topics, MonthlyPlan, Admin, Results, VideoPlan, QuestionPlan, WeeklyReview, WeeklyPlanImport } from './lib/routes'
 import AppLayout from './components/AppLayout'
 import RouteBoundary from './components/RouteBoundary'
 
@@ -76,7 +76,7 @@ function App() {
           <Route path="monthly-plan" element={<MonthlyPlan />} />
           <Route path="settings"  element={<Settings />} />
           <Route path="admin"     element={<Admin />} />
-          <Route path="adhd-plan" element={<AdhdWeekPlan />} />
+          <Route path="weekly-review" element={<WeeklyReview />} />
           <Route path="weekly-import" element={<WeeklyPlanImport />} />
         </Route>
       </Routes>

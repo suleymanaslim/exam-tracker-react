@@ -30,7 +30,7 @@ const loaders = {
   '/results': () => import('../pages/Results'),
   '/videos': () => import('../pages/VideoPlan'),
   '/questions': () => import('../pages/QuestionPlan'),
-  '/adhd-plan': () => import('../pages/AdhdWeekPlan'),
+  '/weekly-review': () => import('../pages/WeeklyReview'),
   '/weekly-import': () => import('../pages/WeeklyPlanImport'),
 }
 export const Dashboard = page(loaders['/'])
@@ -46,7 +46,7 @@ export const Admin = page(loaders['/admin'])
 export const Results = page(loaders['/results'])
 export const VideoPlan = page(loaders['/videos'])
 export const QuestionPlan = page(loaders['/questions'])
-export const AdhdWeekPlan = page(loaders['/adhd-plan'])
+export const WeeklyReview = page(loaders['/weekly-review'])
 export const WeeklyPlanImport = page(loaders['/weekly-import'])
 
 // Load code on navigation intent, without fetching any account data or mounting a page.

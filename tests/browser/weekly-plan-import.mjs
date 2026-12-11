@@ -67,7 +67,6 @@ try {
         } else data = {}
       } else if (name === 'weekly_planner_settings') data = request.method() === 'GET' ? null : []
       else if (name === 'weekly_plan_imports') data = []
-      else if (name === 'adhd_mode_settings') data = url.searchParams.get('user_id') ? null : []
       else if (name === 'user') data = who
       const single = (request.headers().accept || '').includes('vnd.pgrst.object')
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(single && Array.isArray(data) ? (data[0] ?? null) : data) })
