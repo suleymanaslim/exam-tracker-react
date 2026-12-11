@@ -18,7 +18,7 @@ test('ileri gün önizlemesi video, haftalık ve soru görevlerini gösterir', (
     [{ id: 'q1', period: 'day', note: 'Kuruluş', target_questions: 40, subjects: { name: 'Tarih' }, resources: { name: 'Tarih Soru Bankası' } },
      { id: 'q2', period: 'week', note: null, target_questions: 150, subjects: null, resources: null }],
     new Map([['s1', 'Mevzuat Bilgisi']]))
-  assert.deepEqual(preview.videos[0], { id: 'vpi_v1', kind: 'video', name: 'Tarih', detail: 'Tarih Video Ders Notları · 3 video · ≈1 sa 30 dk' })
+  assert.deepEqual(preview.videos[0], { id: 'vpi_v1', kind: 'video', name: 'Tarih', tag: null, detail: '3 video · ≈1 sa 30 dk' })
   assert.deepEqual(preview.weekly[0], { id: 'p1', kind: 'study', name: 'Mevzuat Bilgisi', detail: '45 dk plan' })
   assert.equal(preview.questions[0].detail, 'Kuruluş · Tarih Soru Bankası · 40 soru')
   assert.equal(preview.questions[1].detail, '150 soru · Haftalık')

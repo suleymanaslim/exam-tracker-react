@@ -26,8 +26,9 @@ function PreviewItem({ row }: { row: PreviewRow }) {
   return <li className={`study-task-row is-preview flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 ${row.kind === 'questions' ? 'is-question' : ''}`}>
     <Icon size={16} className="mt-0.5 shrink-0 study-task-icon" />
     <span className="min-w-0 flex-1">
-      <span className="block text-[13px] font-medium leading-5">{row.name}</span>
-      <span className="mt-0.5 block text-[11px] leading-4 text-[var(--study-muted)]">{row.detail}</span>
+      <span className="study-task-name block text-[13px] font-medium leading-5">{row.name}</span>
+      {row.tag && <span className="study-task-tag" title={row.tag}>{row.tag}</span>}
+      <span className="mt-1 block text-[11px] leading-4 text-[var(--study-muted)]">{row.detail}</span>
     </span>
   </li>
 }
@@ -37,9 +38,10 @@ function TaskButton({ task, selected, onClick }: { task: TaskRow; selected: bool
   return <button type="button" disabled={task.disabled} aria-pressed={selected} onClick={onClick} className={`study-task-row group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors duration-200 ${selected ? 'is-selected' : ''} ${task.kind === 'questions' ? 'is-question' : ''}`}>
     <Icon size={16} className="mt-0.5 shrink-0 study-task-icon" />
     <span className="min-w-0 flex-1">
-      <span className="flex items-start justify-between gap-2"><span className="text-[13px] font-medium leading-5">{task.name}</span>{task.done && <span className="study-task-complete inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full" role="img" aria-label="Hedef tamamlandı" title="Hedef tamamlandı"><Check size={19} strokeWidth={2.75} aria-hidden="true" /></span>}</span>
-      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-[var(--study-muted)]">
-        <span className={task.kind === 'video' ? 'text-xs font-medium text-[var(--study-ink)]' : undefined}>{task.detail}</span><span className="text-[11px] tabular-nums" title="Bu derste bugün, tüm kaynaklarda çalışılan süre">Bugün {task.todayMinutes} dk</span>
+      <span className="flex items-start justify-between gap-2"><span className="study-task-name text-[13px] font-medium leading-5" title={task.name}>{task.name}</span>{task.done && <span className="study-task-complete inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full" role="img" aria-label="Hedef tamamlandı" title="Hedef tamamlandı"><Check size={19} strokeWidth={2.75} aria-hidden="true" /></span>}</span>
+      {task.tag && <span className="study-task-tag" title={task.tag}>{task.tag}</span>}
+      <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-[var(--study-muted)]">
+        <span className="tabular-nums">{task.detail}</span><span aria-hidden="true">·</span><span className="tabular-nums" title="Bu derste bugün, tüm kaynaklarda çalışılan süre">Bugün {task.todayMinutes} dk</span>
       </span>
     </span>
   </button>

@@ -3,7 +3,7 @@ import { localDayKey } from './statsPeriod.ts'
 
 export const MAX_DAY_OFFSET = 6
 
-export interface PreviewRow { id: string; name: string; detail: string; kind: 'video' | 'study' | 'questions' }
+export interface PreviewRow { id: string; name: string; detail: string; kind: 'video' | 'study' | 'questions'; tag?: string | null }
 export interface DayPlanPreview { videos: PreviewRow[]; weekly: PreviewRow[]; questions: PreviewRow[]; plannedMinutes: number }
 
 export function shiftDayKey(dayKey: string, offset: number) {
@@ -21,6 +21,25 @@ export function dayPlanTitle(offset: number, dayKey: string) {
 }
 
 const cleanResource = (name: string) => name.replace(/MEB-AGS|MEB AGS/g, '').replace(/\s+/g, ' ').trim()
+const fold = (value: string) => value.toLocaleLowerCase('tr-TR')
+
+/**
+ * Video görevinde ders adının altında gösterilecek kısa kaynak etiketi.
+ * Ders adını tekrar eden kısım atılır; geriye "Video Ders Notları" gibi genel bir ad kalırsa etiket gösterilmez.
+ * "Eğitim Bilimleri ve Türk Milli Eğitim Sistemi Video Ders Notları" → null, "Mevlüt Gündüz Soru" → "Mevlüt Gündüz Soru".
+ */
+export function resourceTag(resourceName: string | null | undefined, subjectName: string | null | undefined): string | null {
+  if (!resourceName) return null
+  let label = cleanResource(resourceName)
+  const subject = cleanResource(subjectName || '')
+  if (subject) {
+    const at = fold(label).indexOf(fold(subject))
+    if (at >= 0) label = `${label.slice(0, at)} ${label.slice(at + subject.length)}`
+  }
+  label = label.replace(/\s+/g, ' ').replace(/^[\s·\-–—:|]+|[\s·\-–—:|]+$/g, '').trim()
+  if (!label || /^(video|videolar[ıi]?)?\s*(ders)?\s*(not(lar[ıi])?)?$/i.test(label)) return null
+  return label
+}
 export const minutesText = (minutes: number) => {
   const h = Math.floor(minutes / 60), m = Math.round(minutes % 60)
   return h && m ? `${h} sa ${m} dk` : h ? `${h} sa` : `${m} dk`
@@ -39,7 +58,8 @@ export function buildDayPlanPreview(videos: VideoRow[], studies: StudyRow[], que
     return {
       id: `vpi_${v.id}`, kind: 'video' as const,
       name: v.resources?.subjects?.name || 'Video',
-      detail: `${cleanResource(v.resources?.name || 'Video')} · ${count} video${minutes ? ` · ≈${minutesText(minutes)}` : ''}`,
+      tag: resourceTag(v.resources?.name, v.resources?.subjects?.name),
+      detail: `${count} video${minutes ? ` · ≈${minutesText(minutes)}` : ''}`,
     }
   })
   const weeklyRows = studies.map(item => {

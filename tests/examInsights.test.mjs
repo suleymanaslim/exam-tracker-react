@@ -61,3 +61,14 @@ test('missing records stay gaps and helpers behave', () => {
   assert.match(topicAdvice('Bilinmeyen'), /soru seti/)
   assert.equal(buildExamInsights({ exam: undefined, types: [], results: [], details: [] }).rows.length, 0)
 })
+
+import { resourceTag } from '../src/lib/dayPlanPreview.ts'
+test('resource tags drop the subject name and generic video notes', () => {
+  const eb = 'Eğitim Bilimleri ve Türk Milli Eğitim Sistemi'
+  assert.equal(resourceTag('Eğitim Bilimleri ve Türk Milli Eğitim Sistemi Video Ders Notları', eb), null)
+  assert.equal(resourceTag('Mevlüt Gündüz Soru', eb), 'Mevlüt Gündüz Soru')
+  assert.equal(resourceTag('Tarih Video Ders Notları', 'Tarih'), null)
+  assert.equal(resourceTag('Yediiklim Temel Matematik', 'Sayısal Yetenek'), 'Yediiklim Temel Matematik')
+  assert.equal(resourceTag('MEB-AGS Tarih', 'Tarih'), null)
+  assert.equal(resourceTag(null, 'Tarih'), null)
+})

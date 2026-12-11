@@ -28,6 +28,7 @@ import TimerControls from '../components/study/TimerControls'
 import TimedMockExam from './TimedMockExam'
 import { useMockExamStore } from '../lib/mockExamStore'
 import ManualSessionDialog from '../components/study/ManualSessionDialog'
+import { resourceTag } from '../lib/dayPlanPreview'
 import type { Exam, Subject, Resource, PomodoroSettings, PlanItem, SessionMode, SelectionSource, TaskRow } from '../components/study/types'
 
 const formatDuration = (minutes: number) => { const value = Math.max(0, Math.round(minutes)); return `${Math.floor(value / 60) ? `${Math.floor(value / 60)} sa ` : ''}${value % 60} dk` }
@@ -467,17 +468,15 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     const studied = item.resource_id ? todayTotals.resources.get(`${item.subject_id}|${item.resource_id}`) || 0 : todayTotals.subjects.get(item.subject_id) || 0
     const videoCount = item.video_count
     const isVideo = videoCount != null
-    const subjectName = subjectsById.get(item.subject_id || '')?.name
-    // Kaynak adı ders adıyla aynıysa tekrar yazma.
-    const resourceLabel = item.resource_name && item.resource_name.toLocaleLowerCase('tr-TR') !== subjectName?.toLocaleLowerCase('tr-TR') ? item.resource_name : null
     const detail = isVideo
-      ? `${resourceLabel ? `${resourceLabel} · ` : ''}${videoCount} video${item.watched_count ? ` · ${item.watched_count} izlendi` : ''}`
+      ? `${videoCount} video${item.watched_count ? ` · ${item.watched_count} izlendi` : ''}`
       : item.planned_minutes > 0 ? `${formatDuration(item.planned_minutes)} plan` : 'Günlük plan'
     const done = isVideo
       ? (videoCount > 0 && (item.watched_count || 0) >= videoCount) || !!item.is_completed
       : item.planned_minutes > 0 && studied >= item.planned_minutes
     return {
       id: item.id, name: subjectsById.get(item.subject_id || '')?.name || 'Çalışma', detail,
+      tag: isVideo ? resourceTag(item.resource_name, subjectsById.get(item.subject_id || '')?.name) : null,
       todayMinutes: Math.round(todayTotals.subjects.get(item.subject_id) || 0), kind: isVideo ? 'video' : 'study', done,
       disabled: !item.subject_id || !subjectsById.has(item.subject_id) || ownerId !== userId,
     }

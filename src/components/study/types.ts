@@ -25,6 +25,8 @@ export interface TaskRow {
   id: string
   name: string
   detail: string
+  /** Kısa kaynak etiketi; aynı dersin farklı kaynaklarını ayırır. */
+  tag?: string | null
   todayMinutes: number
   backlog?: boolean
   kind: 'video' | 'study' | 'questions'
