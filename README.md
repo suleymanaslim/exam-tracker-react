@@ -1,28 +1,85 @@
-# StudyTracker
+# ExamTracker
 
-Sınav hazırlığını tek çalışma alanında yönetmek için geliştirilen web uygulaması. Çalışma sürelerini, denemeleri, soru hedeflerini, konuları ve video planlarını takip eder.
+Sınava hazırlanan öğrencinin çalışma süresini, haftalık planını, video ve soru hedeflerini, konularını ve deneme sonuçlarını tek yerde takip ettiği web uygulaması. Koç/yönetici (admin) hesabı öğrencilerin haftasını inceleyebilir, plan yükleyebilir ve hesaplarına geçiş yapabilir.
+
+**Teknolojiler:** React 19 · TypeScript · Vite 8 · Tailwind CSS 4 · Zustand · Supabase (Auth, Postgres, RLS, Edge Function) · Recharts · Cloudflare Workers (statik dosya + SPA yönlendirme)
+
+---
+
+## İçindekiler
+
+- [Özellikler](#özellikler)
+- [Kurulum](#kurulum)
+- [Veritabanı (Supabase)](#veritabanı-supabase)
+- [Testler](#testler)
+- [Dağıtım](#dağıtım)
+- [Proje yapısı](#proje-yapısı)
+- [Sık karşılaşılan durumlar](#sık-karşılaşılan-durumlar)
+
+---
 
 ## Özellikler
 
-- **Çalışma alanı:** Pomodoro, kronometre, kesintisiz odak ve soru çözümü oturumları; sekme yenilendiğinde oturum kurtarma. Ayarlar → Pomodoro’dan ad, odak (1–180 dk) ve mola (0–60 dk) ile en fazla 20 hazır sayaç eklenebilir, düzenlenebilir ve silinebilir. Çalışma ekranından seçilen sayaç değiştirene kadar hesapta korunur; dashboard da bu seçimi kullanır. Aktif veya duraklatılmış oturumun süresi etkilenmez. Hazır sayaç tercihleri yalnızca ilgili kullanıcının hesap metaverisinde tutulur; ek SQL gerekmez.
-- **Deneme çözümü:** 80/180 dakika ve özel süre seçenekleri, kronometre, otomatik numaralı adlar, sekme kapandıktan sonra süreyi geri yükleme ve sonuç girişine geçiş.
-- **Planlama:** Haftalık çalışma planı, günlük ve haftalık soru hedefleri, video ders takvimi ve aylık konu hedefleri.
-- **Gelişim takibi:** Süreli ve süresiz soru çözümlerini birlikte gösteren çalışma geçmişi, ders dağılımı, deneme sonuçları, net değişimleri ve soru istatistikleri.
-- **Konu yönetimi:** Kişisel listeler ve hesap bazında seçilen ortak AGS konuları.
-- **Yönetim:** Kullanıcı yönetimi, izinlerle kontrol edilen aylık plan paylaşımı ve topluluk görünürlüğü.
-- **Haftalık plan yükleme (yalnızca admin):** Menüdeki **Plan Yükle** (veya Admin Paneli → Haftalık Plan Yükle) sayfasında kişi ve hafta seçilir. Video planı ve soru hedefleri tek bir JSON ile eklenir (biçim ve örnek: `docs/weekly-plan.example.json`, `docs/weekly-plan.md`). “Kontrol et” JSON'dan alınan her satırı gün gün ve eşleştiği ders/kaynakla gösterir; hata varsa hiçbir şey yazılmaz. **Hangi dersten ne kaldı** tablosu kalan video/soru sayısını ve plan uygulanınca kalacak miktarı gösterir. JSON verilmezse **Otomatik öner**, son 28 günde çalışılan günlerin ortalama süresinden **i+1 / i+2 / i+3** (+%10/%20/%30) günlük sabit süreli bir hafta kurar; geçen hafta %60'ın altında tamamlandıysa artış yarıya iner. Video izlenen dersten ertesi gün soru gelir; soru kaynakları (soru bankası, test kitabı, deneme) sırayla kullanılır, biten kaynaktan sıradaki aktif kaynağa geçilir. **Prompt** sekmesindeki şablon sitede saklanır ve “Bağlamla kopyala” ile kişinin kalanlarını, ortalamasını ve geçen haftasını içerecek şekilde kopyalanır. Kurulum: Supabase SQL Editor'de `supabase/migrations/weekly_plan_import.sql` dosyasını bir kez çalıştırın.
-- **Haftalık Değerlendirme (yalnızca admin):** Admin Paneli → Haftalık Değerlendirme (veya kişi satırındaki düğme). Seçilen kişinin haftası gün gün görünür: çalışma oturumları, video ve soru hedeflerinin tamamlanıp tamamlanmadığı, başka günün hedefine girilen çözümler. Her güne koç yorumu yazılır ve otomatik kaydedilir (yalnızca adminler görür). Ders bazında özet, devredenler ve kurallara dayalı gelecek hafta önerileri yan panelde. **Prompt + JSON'u kopyala** bütün haftayı yorumlarla birlikte Claude'a hazırlar; kişinin özel plan PDF'iyle gönderilir. Claude'un yanıtı yapıştırılınca içindeki plan JSON'u bulunur ve Haftalık Plan Yükle'de kontrol için açılır. Kurulum: `supabase/migrations/weekly_review.sql`.
-- **Parçalı video izleme:** Tek videolu görevlerde 2, 3 veya 4 parçalı ilerleme; solda devam listesi ve tamamlanınca izlenen haftanın pazartesisine sabit 1 video kaydı. Yarım kalan parçalı videolar sonraki günlerde Çalışma sayfasında **Devam eden videolar** grubunda kalan parça ve süreyle görünür; “… parçayı bitirdim” düğmesiyle ilerleme doğrudan kaydedilir (ek SQL gerekmez).
-- **Denemeler sınava göre:** Tamamlanan denemeler sınav başlıkları altında gruplanır; her grupta son/ortalama/en iyi net ve son değişim görünür, üstteki çiplerle tek sınava filtrelenebilir.
-- **Dışa aktarma:** Çalışma raporları ve yazdırılabilir video planları.
+### Dashboard
+Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Birlikte ilerliyoruz” topluluk bölümü. Plansız çalışma buradan da başlatılabilir.
 
-## Teknolojiler
+### Haftalık Plan
+- Hafta seçici, **Bu hafta** kısayolu ve haftalık özet (toplam süre, çalışma sayısı, aktif gün).
+- Gün sekmelerinde bugün vurgulanır; her günün altında planlanan süreye göre doluluk çubuğu bulunur. Ayarlardaki dinlenme günü kapalı görünür.
+- Satırlar sınav rengiyle işaretlenir; video planındaki dersler de aynı listede görünür.
+- **Yeni çalışma** formunda sınav ve ders çiplerle seçilir, kaynak ve not isteğe bağlıdır, süre hazır seçeneklerle (15 dk – 2 sa) veya elle girilir. Ekleme sonrası sınav seçimi korunur. Form mobilde de kullanılabilir.
+- **Geçen haftayı kopyala** (onaylı; mevcut maddeler korunur). “⋯” menüsünde örnek plan yükleme.
 
-React 19, TypeScript, Vite 8, Tailwind CSS 4, Zustand, Supabase ve Recharts. Cloudflare üzerinde statik dosyalar ve SPA yönlendirmesiyle çalışır.
+### Çalışma alanı
+- Üstte tek satırlık oturum özeti (ör. *Odak · Uzun Pomodoro — 50 dk odak · 10 dk mola*). **Mod / sayaç değiştir** ile açılan panelde:
+  - **Odak:** hazır Pomodoro sayaçları veya **Kesintisiz** odak (blok süresi seçilir),
+  - **Kronometre:** süre sınırı olmadan,
+  - **Soru çöz:** süre tutulur, bitince doğru/yanlış/boş girilir,
+  - **Deneme çöz:** süreli deneme ekranına geçer.
+  Seçim yapınca panel kapanır.
+- **Planlı görev**: soldaki listeden bugünün video, haftalık plan ve soru görevleri seçilir. Önceki/sonraki günlerin planı önizlenebilir.
+- **Serbest çalışma**: sınav ve ders çiplerle seçilir; son çalışılan dersler kısayol olarak görünür. Dersin video listesi varsa oynatma listesi seçilebilir.
+- **Hazır sayaçlar:** Ayarlar → Pomodoro’dan ad, odak (1–180 dk) ve mola (0–60 dk) ile en fazla 20 sayaç. Seçim hesapta saklanır, Dashboard da aynı seçimi kullanır; aktif/duraklatılmış oturumun süresi değişmez. Ek SQL gerekmez.
+- **Oturum kurtarma:** Sekme kapanır veya yenilenirse süre kaybolmaz; kaydedilemeyen oturum onay bekler, aynı oturum iki kez sayılmaz.
+- **Çalışma ekle:** Geçmiş tarihli manuel oturum girişi.
 
-## Geliştirme
+### Video planı
+- Haftalık video takvimi, kaynak bazında kalan video ve tahmini süre, yazdırılabilir plan.
+- Kartlar sürükle-bırak, dokunmatik tutamaç veya klavye (sol/sağ ok) ile başka güne taşınır; ilerleme korunur.
+- **Parçalı izleme:** Tek videolu görevler 2, 3 veya 4 parçaya bölünebilir. Kısmi izleme izlenen video sayısına eklenmez. Tamamlanınca Türkiye saatine göre o haftanın pazartesisine sabit 1 video yazılır; bu kayıt taşınamaz/düzenlenemez, yalnızca onayla silinir.
+- **Devam eden videolar:** Yarım kalan parçalı videolar sonraki günlerde Çalışma sayfasında kalan parça ve süreyle görünür; **“… parçayı bitirdim”** düğmesiyle ilerleme oradan da kaydedilir.
 
-Node.js 24 veya daha yeni bir sürüm kullanın.
+### Soru planı
+- Günlük ve haftalık soru hedefleri; hedefe **konu/not** yazılabilir, önceki notlar ders bazında önerilir.
+- Hızlı hedef seçenekleri (10, 15, 20, 30, 45), **Önceki haftayı kopyala** (hedef ve notlar kopyalanır, çözümler kopyalanmaz).
+- Hedefler sürüklenerek veya klavyeyle başka güne taşınır; “Kopyala” ile başka güne yeni hedef eklenir.
+- Çözüm kaydı oluşan hedefin konusu geçmişi korumak için değiştirilemez. Önceki haftalardan kalan hedefler ayrı grupta tutulur.
+
+### Denemeler
+- Adım adım sonuç girişi (soru türü bazında doğru/yanlış), taslak kaydı, süreli denemeden otomatik geçiş.
+- Sonuçlar **sınava göre gruplanır**; her grupta son, ortalama ve en iyi net ile son değişim görünür. Üstteki çiplerle tek sınava filtrelenir.
+- **Gelişim ve Değişimler** sekmesinde net grafiği, konu ısı haritası ve son değişimler. Tüm veriler JSON olarak indirilebilir.
+- Süreli deneme: 80/180 dk veya özel süre, kronometre, otomatik numaralı ad, sekme kapansa da süre korunur.
+
+### Konular, Aylık plan, Geçmiş, İstatistikler
+- **Konular:** Kişisel konu listeleri ve hesap bazında seçilebilen ortak AGS konuları.
+- **Aylık plan:** Aylık konu hedefleri; admin kimlerin görebileceğini yönetir (salt okunur paylaşım).
+- **Geçmiş:** Süreli ve süresiz çalışmalar ile soru çözümleri tek listede; düzenleme ve silme.
+- **İstatistikler:** Günlük/haftalık çalışma, ders dağılımı ve çalışma saatleri.
+- **Ayarlar:** Sınav ve soru türleri, Pomodoro süreleri ve hazır sayaçlar, dinlenme günü, AI çalışma raporu dışa aktarma.
+
+### Admin paneli
+- Özet kartları (toplam kullanıcı, admin, sıralamada gizli) ve hızlı araçlar: **Haftalık Değerlendirme**, **Haftalık Plan Yükle**, **Aylık Plan**.
+- Kullanıcı listesinde ad/e-posta araması ve rol filtresi; **Hesaba Gir** (yeni sekmede impersonate), **Değerlendirme**, görünürlük ve şifre değiştirme.
+- Yeni kullanıcı oluşturma (admin oturumu kapanmaz).
+- **Haftalık Plan Yükle:** Kişi ve hafta seçilir; video planı ve soru hedefleri tek JSON ile eklenir (biçim: [`docs/weekly-plan.md`](docs/weekly-plan.md), örnek: [`docs/weekly-plan.example.json`](docs/weekly-plan.example.json)). “Kontrol et” her satırı gün gün gösterir; hata varsa hiçbir şey yazılmaz. **Otomatik öner**, son 28 günün ortalamasından i+1 / i+2 / i+3 (+%10/%20/%30) hafta kurar. **Prompt** sekmesi kişinin bağlamıyla kopyalanabilir.
+- **Haftalık Değerlendirme:** Kişinin haftası gün gün (oturumlar, video/soru hedefleri, devredenler), her güne otomatik kaydedilen koç yorumu (yalnızca adminler görür), ders özeti ve kurallara dayalı öneriler. **Prompt + JSON’u kopyala** ile hafta Claude’a hazırlanır; yanıttaki plan JSON’u Plan Yükle’ye aktarılır.
+
+---
+
+## Kurulum
+
+Gereksinim: **Node.js 24+** (testler `--experimental-strip-types` kullanır).
 
 ```bash
 git clone https://github.com/suleymanaslim/exam-tracker-react.git
@@ -31,77 +88,112 @@ npm install
 cp .env.example .env.local
 ```
 
-`.env.local` dosyasına Supabase projenizin adresini ve tarayıcıda kullanılabilen anahtarını ekleyin:
+`.env.local` içine Supabase proje adresini ve tarayıcıda kullanılabilen (anon/publishable) anahtarı yazın:
 
 ```dotenv
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
 ```
 
+| Komut | Açıklama |
+| --- | --- |
+| `npm run dev` | Geliştirme sunucusu |
+| `npm run build` | Tip kontrolü + üretim derlemesi (`dist/`) |
+| `npm run preview` | Derlemeyi yerelde sun |
+| `npm run lint` | oxlint |
+| `npm test` | Birim ve veritabanı testleri |
+
+> Service role / secret anahtarları **asla** `VITE_` değişkenlerine veya Cloudflare frontend ayarlarına eklenmez.
+
+---
+
+## Veritabanı (Supabase)
+
+Frontend dağıtımı SQL çalıştırmaz. `supabase/migrations/` altındaki dosyalar Supabase **SQL Editor**’de elle, dosyanın tamamı tek seferde çalıştırılır. Dosyalar mevcut veriyi korur ve tekrar çalıştırılabilecek şekilde yazılmıştır (aksi belirtilenler hariç).
+
+Temel tablolar (`exams`, `subjects`, `resources`, `study_sessions`, `weekly_plans`, `plan_items`, `pomodoro_settings`) mevcut Supabase projesinde bulunur; aşağıdaki dosyalar bunların üzerine özellik ekler.
+
+| Dosya | Ne yapar |
+| --- | --- |
+| `admin_setup.sql` | `profiles` tablosu ve admin rolü |
+| `admin_read_access.sql`, `admin_video_plan_write_access.sql` | Adminin öğrenci verisini okuma ve video planı yazma politikaları |
+| `sync_profile_display_names.sql` | Eksik görünen adları bir kez onarır |
+| `topics.sql` | Konu listeleri |
+| `shared_ags_topics_monthly.sql` → `ags_topic_source.sql` → `monthly_plan_sharing.sql` | Ortak AGS konuları, konu kaynağı seçimi, aylık plan paylaşımı (bu sırayla) |
+| `exam_results.sql`, `exam_results_draft.sql`, `exam_question_count.sql`, `exam_date.sql`, `exam_templates.sql` | Deneme sonuçları, taslak, soru sayısı, sınav tarihi, hazır sınav şablonları |
+| `video_plans.sql` | Video planı tabloları |
+| `video_watch_parts.sql` | Parçalı video izleme ve pazartesi tamamlanma kaydı |
+| `question_plans.sql` | Soru hedefleri, konu/not, hedef taşıma/kopyalama |
+| `stopwatch_exact_duration.sql` | Kronometre oturumlarında saniye hassasiyetinde süre |
+| `community_visibility.sql` | Dashboard topluluk bölümü görünürlüğü |
+| `system_settings.sql` | Sistem geneli ayarlar (ör. kelime programı) |
+| `weekly_plan_import.sql` | Haftalık plan JSON içe aktarma (yalnızca admin) |
+| `weekly_review.sql` | Haftalık değerlendirme yorumları (yalnızca admin) |
+| `remove_adhd.sql` | Kaldırılan DEHB modunun tablolarını siler — **geri alınamaz**, bir kez çalıştırılır |
+
+Veri erişimi Supabase JWT ve RLS politikalarıyla doğrulanır; admin yetkisi `profiles.role = 'admin'` ile belirlenir.
+
+### Admin şifre değiştirme (Edge Function)
+Admin panelindeki **Şifre değiştir** için `supabase/functions/admin-change-password` fonksiyonunun Supabase’e ayrıca dağıtılması gerekir. Adımlar: [`supabase/functions/admin-change-password/README.md`](supabase/functions/admin-change-password/README.md).
+
+---
+
+## Testler
+
 ```bash
-npm run dev
-npm test
+npm test          # birim testleri + PGlite üzerinde migration/RLS testleri (canlı veritabanına bağlanmaz)
 npm run lint
-npm run build
 ```
 
-## Tarayıcı regresyon ve performans testi
-
-Test, gerçek kullanıcı verisi yerine sahte Supabase yanıtları kullanır. Sayfa geçişlerini, grafiklerin gerektiğinde yüklenmesini ve profil sorgusunun normal sayfaları bekletmemesini denetler.
+Tarayıcı testleri üretim derlemesini sahte Supabase yanıtlarıyla çalıştırır; gerçek kullanıcı verisine dokunmaz:
 
 ```bash
 npx playwright install chromium
 VITE_SUPABASE_URL=https://exam-test.supabase.co VITE_SUPABASE_ANON_KEY=fixture npm run build
-npm run test:browser
-npm run test:plans
-npm run test:question-notes
+
+npm run test:plans             # video planı: taşıma, parçalı izleme, yazdırma
+npm run test:question-notes    # soru planı: not, kopyalama, taşıma
+npm run test:pomodoro-presets  # hazır sayaçlar, seçim kalıcılığı, mobil görünüm
+npm run test:day-preview       # çalışma kenar çubuğunda gün önizleme
+npm run test:weekly-import     # admin haftalık plan yükleme
+npm run test:weekly-review     # admin haftalık değerlendirme
+npm run test:browser           # sayfa geçişleri ve performans
 ```
 
-Önceki sürümün aynı değişkenlerle üretilmiş `dist` klasörünü `PERF_BASELINE_DIST` ortam değişkeniyle verirseniz aynı gecikmeler altında önce/sonra karşılaştırması da yapılır. Bu testteki süreler canlı ağın veya Supabase sunucusunun performans garantisi değildir.
+Sistemde kurulu bir Chromium kullanmak için `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` ortam değişkeni verilebilir. `test:browser` için önceki sürümün aynı değişkenlerle üretilmiş `dist` klasörü `PERF_BASELINE_DIST` ile verilirse önce/sonra karşılaştırması da yapılır; süreler canlı ortam garantisi değildir.
+
+---
 
 ## Dağıtım
 
-Cloudflare Git entegrasyonunda build komutu `npm run build`, çıktı klasörü `dist` olarak kullanılır. İki `VITE_SUPABASE_*` değişkeni hem production hem preview ortamının **build değişkenlerinde** tanımlanmalıdır. `wrangler.jsonc`, Workers üzerinde statik dosyaları ve SPA yönlendirmesini yapılandırır. Preview dalları üretimden ayrı incelenebilir.
+Cloudflare Git entegrasyonu:
 
-## Veri ve yetkiler
+- **Build komutu:** `npm run build`
+- **Çıktı klasörü:** `dist`
+- **Build değişkenleri:** `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` hem production hem preview ortamında tanımlanmalı.
 
-`supabase/migrations/` altındaki SQL dosyaları ilgili özelliklerin şemasını, fonksiyonlarını ve RLS politikalarını içerir. Frontend dağıtımı bu SQL dosyalarını veritabanında otomatik çalıştırmaz. Yönetici parola işleminin kurulum ayrıntıları `supabase/functions/admin-change-password/README.md` içindedir.
+`wrangler.jsonc` statik dosyaları ve SPA yönlendirmesini (bilinmeyen yollar `index.html`’e) yapılandırır. Preview dalları üretimden ayrı incelenebilir. Yeni bir özellik veritabanı değişikliği gerektiriyorsa ilgili SQL dosyası **yayından önce** Supabase’de çalıştırılmalıdır.
 
-Arayüz, mevcut oturum bilgisini kullanarak tekrar eden kimlik isteklerini azaltır; veri erişimini Supabase JWT ve RLS politikaları doğrular. Başarılı veri okumaları yalnızca açık sekmenin belleğinde kısa süre tutulur. Yazma işlemleri, hesap değişimi ve ilgili güncelleme olayları önbelleği temizler. Erişim kontrolü yapan RPC yanıtları kalıcı olarak önbelleğe alınmaz.
-
-## Parçalı video için veritabanı güncellemesi
-
-Bu branch'i canlıya almadan önce Supabase SQL Editor'de `supabase/migrations/video_watch_parts.sql` dosyasının tamamını çalıştırın. Mevcut planlar ve izlenme sayıları korunur. Cloudflare dağıtımı SQL dosyasını kendiliğinden çalıştırmaz.
-
-Kısmi izleme hesapta saklanır; 1/2, 1/3 veya 1/4 izleme, izlenmiş video sayısına eklenmez. Tamamlandığında Türkiye saatine göre o haftanın pazartesisine 1 video yazılır ve önceki plan tarihi ayrıca korunur. Bu kayıt taşınamaz, düzenlenemez veya sıfırlanamaz; yalnızca uyarı onaylandıktan sonra silinir. Çok videolu görevler mevcut adet takibini kullanır.
-
-`npm test`, migration'ı geçici PostgreSQL ortamında (PGlite) çalıştırarak hesap izinlerini, tekrar denemeleri, pazartesi kaydını ve değişiklik kilidini de doğrular; canlı veritabanına bağlanmaz.
-
-## Cihazlarda açılma sorunu
-
-Yeni yayın sonrası eski sayfa dosyalarının yüklenememesi için bir kez otomatik yenileme ve başlangıçta hata görünümü bulunur. HTML yeniden doğrulanır, içerik adı değişen Vite dosyaları uzun süre saklanır. Bu düzenlemeler tarayıcının DNS/SSL veya “siteye ulaşılamıyor” hatasını çözmez; o durumda kullanılan tam adres, hata kodu ve cihaz/ağ bilgisiyle Cloudflare alan adı erişimi incelenmelidir. Arayüzün kullandığı Tailwind 4 için Safari 16.4+, Chrome 111+ ve Firefox 128+ gerekir.
+---
 
 ## Proje yapısı
 
 | Dizin | İçerik |
 | --- | --- |
-| `src/pages` | İhtiyaç olduğunda yüklenen sayfalar |
-| `src/components` | Ortak arayüz bileşenleri |
-| `src/lib` | Veri erişimi, oturumlar, sayaçlar ve analizler |
-| `supabase` | Veritabanı geçişleri ve Edge Function |
-| `tests` | Hesap izolasyonu, veri doğruluğu, sayaç ve önbellek testleri |
-| `public` | Kullanılan logo, favicon ve sayaç sesi |
+| `src/pages` | Sayfalar (ihtiyaç olduğunda yüklenir) |
+| `src/components` | Ortak bileşenler; `study/` çalışma alanı, `results/` deneme analizleri |
+| `src/lib` | Veri erişimi, sayaç/oturum mantığı, plan ve analiz yardımcıları |
+| `supabase/migrations` | Şema, fonksiyon ve RLS SQL dosyaları |
+| `supabase/functions` | Edge Function (admin şifre değiştirme) |
+| `docs` | Haftalık plan JSON biçimi ve örneği |
+| `tests` | Birim, veritabanı (`tests/database`) ve tarayıcı (`tests/browser`) testleri |
+| `public` | Logo, favicon, sayaç sesi |
 
-### Soru planında konu / not
+---
 
-Bu özellik için `supabase/migrations/question_plans.sql` dosyasının **tamamını** Supabase SQL Editor’de çalıştırın. Güncelleme mevcut tablo ve kayıtları silmez; konu/not alanını ekler, farklı konuların ayrı hedeflerde tutulmasını sağlar ve kayıt fonksiyonlarını günceller. Aynı dosya tekrar çalıştırılabilir. Frontend dağıtımı SQL’i otomatik uygulamaz.
+## Sık karşılaşılan durumlar
 
-Hedef eklerken ve haftayı planlarken konu/not yazılabilir. Konu belirtilen hedefin manuel veya süreli çözümü yalnızca seçili hedefe kaydolur; konu bilgisi çözüm geçmişinde görünür ve sayaç kurtarmada korunur. Çözüm kaydı oluşan hedefin konu başlığı geçmişi korumak için değiştirilemez; başka konuya yeni hedef eklenir. Konu belirtilmeyen eski hedefler ve çözüm notları korunur.
-
-Hedef eklerken önceki plan ve çözüm notları ders bazında önerilir; yazdıkça eşleşen başlıklar filtrelenir. Hızlı hedef seçenekleri 10, 15, 20, 30 ve 45 sorudur. “Önceki haftayı kopyala” seçili haftanın bir önceki haftasındaki hedefleri ve konu/notları aynı günlere ekler; mevcut hedefler değiştirilmez, çözüm kayıtları ve süreler kopyalanmaz. Bu kopyalama işlevi için güncel `question_plans.sql` dosyası uygulanmalıdır.
-
-Video planında tek kartı fareyle tutup başka bir günün üzerine bırakarak taşıyabilirsiniz. Dokunmatik cihazda kartın tutma simgesini kullanın; telefon görünümünde üstteki gün düğmelerine bırakabilirsiniz. Tutma simgesi odaktayken sol/sağ oklar da kartı komşu güne taşır. İzleme ilerlemesi korunur; pazartesiye sabit tamamlanmış kayıtlar taşınmaz. Bu işlem için ek SQL güncellemesi gerekmez.
-
-Soru planında günlük hedefler karttan sürüklenerek ya da tutamaç odaktayken sol/sağ oklarla başka güne taşınabilir. Karttaki “Kopyala” simgesinden sonra gün düğmesine, başlığına veya boş alanına tıklamak o güne yeni hedef ekler; kaynak hedef ve geçmişi korunur, çözüm sayıları kopyalanmaz. Mevcut aynı ders/konu hedefi değiştirilmez. Yeni `transfer_question_target` işlevi için güncel `supabase/migrations/question_plans.sql` dosyasının tamamı Supabase SQL Editor’de uygulanmalıdır.
-
-Hazır sayaçların gerçek tarayıcı kontrolü (üretim derlemesi, test Supabase URL/anahtarı): `npm run test:pomodoro-presets`. Bu test yalnızca yerel sahte hesapla ekleme/düzenleme/silme, hata sonrası yeniden deneme, yeniden girişte seçimin korunması, hesap ayrımı, oturum sürelerinin korunması ve mobil/tablet görünümünü denetler.
+- **Yeni yayından sonra sayfa açılmıyor:** Eski dosyalar bulunamazsa uygulama bir kez otomatik yenilenir, olmazsa başlangıç hata ekranı gösterir. HTML her açılışta yeniden doğrulanır; adı değişen Vite dosyaları uzun süre önbellekte tutulur.
+- **“Siteye ulaşılamıyor”, DNS/SSL hataları:** Uygulamadan değil alan adı/Cloudflare tarafındandır; tam adres, hata kodu ve cihaz/ağ bilgisiyle incelenmelidir.
+- **Tarayıcı desteği:** Tailwind 4 nedeniyle Safari 16.4+, Chrome 111+, Firefox 128+.
+- **Önbellek:** Başarılı okumalar yalnızca açık sekmenin belleğinde kısa süre tutulur; yazma işlemleri, hesap değişimi ve güncelleme olayları önbelleği temizler. Erişim kontrolü yapan RPC yanıtları önbelleğe alınmaz.
