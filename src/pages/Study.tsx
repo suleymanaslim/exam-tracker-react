@@ -147,6 +147,8 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
                 day_of_week: dayOfWeek,
                 subject_id: res.subject_id || null,
                 resource_id: v.resource_id,
+                // Aynı dersin iki kaynağı (ör. konu anlatımı ve soru videoları) listede ayırt edilsin.
+                resource_name: res?.name ? cleanName : null,
                 title: `${cleanName} ${v.video_count}`,
                 video_count: v.video_count,
                 watched_count: v.watched_count || 0,
@@ -465,8 +467,11 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     const studied = item.resource_id ? todayTotals.resources.get(`${item.subject_id}|${item.resource_id}`) || 0 : todayTotals.subjects.get(item.subject_id) || 0
     const videoCount = item.video_count
     const isVideo = videoCount != null
+    const subjectName = subjectsById.get(item.subject_id || '')?.name
+    // Kaynak adı ders adıyla aynıysa tekrar yazma.
+    const resourceLabel = item.resource_name && item.resource_name.toLocaleLowerCase('tr-TR') !== subjectName?.toLocaleLowerCase('tr-TR') ? item.resource_name : null
     const detail = isVideo
-      ? `${videoCount} video${item.watched_count ? ` · ${item.watched_count} izlendi` : ''}`
+      ? `${resourceLabel ? `${resourceLabel} · ` : ''}${videoCount} video${item.watched_count ? ` · ${item.watched_count} izlendi` : ''}`
       : item.planned_minutes > 0 ? `${formatDuration(item.planned_minutes)} plan` : 'Günlük plan'
     const done = isVideo
       ? (videoCount > 0 && (item.watched_count || 0) >= videoCount) || !!item.is_completed

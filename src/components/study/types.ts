@@ -14,6 +14,7 @@ export interface PlanItem {
   id: string
   subject_id: string | null
   resource_id: string | null
+  resource_name?: string | null
   title: string | null
   planned_minutes: number
   video_count?: number
