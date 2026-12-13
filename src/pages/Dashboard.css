@@ -19,3 +19,5 @@
 
 
 .dash-overview-grid.dash-overview-single{grid-template-columns:minmax(0,1fr)}
+
+.dash-countdown select{min-height:36px}

@@ -7,10 +7,11 @@ import { localDayKey, mondayOf } from '../lib/statsPeriod'
 import { DailyProgress, WeeklyProgress, DashboardSummary } from '../components/DashboardProgress'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { supabase, getCurrentUser } from '../lib/supabase'
+import { VIDEO_PLAN_COLUMNS } from '../lib/videoPlanData'
 import { useNavigate } from 'react-router-dom'
 import { useTimerStore } from '../lib/timerStore'
 import { useAdminStore } from '../lib/adminStore'
-import Swal from 'sweetalert2'
+import { fireSwal } from '../lib/lazySwal'
 import {
   Play, ChevronDown, ChevronRight,
   Shield, Globe, BookOpen, Calculator, Target,
@@ -134,11 +135,11 @@ export default function Dashboard() {
     if (!selectedVocabDay) return
     const content = extractDayContent(vocabText, Number(selectedVocabDay))
     if (!content) {
-      Swal.fire({ icon: 'warning', title: 'Hata', text: 'Seçilen gün için kelime bulunamadı.' })
+      void fireSwal({ icon: 'warning', title: 'Hata', text: 'Seçilen gün için kelime bulunamadı.' })
       return
     }
     navigator.clipboard.writeText(content).then(() => {
-      Swal.fire({
+      void fireSwal({
         icon: 'success',
         title: 'Kopyalandı',
         text: `Day ${selectedVocabDay} kelimeleri panoya kopyalandı!`,
@@ -187,7 +188,7 @@ export default function Dashboard() {
       })
       supabase.from('subjects').select('*').eq('user_id', targetUid).then(r => r.data && setSubjects(r.data))
       supabase.from('resources').select('*').eq('user_id', targetUid).then(r => r.data && setResources(r.data))
-      supabase.from('pomodoro_settings').select('*').eq('user_id', targetUid).single().then(r => {
+      supabase.from('pomodoro_settings').select('long_focus_minutes,long_break_minutes,short_focus_minutes,short_break_minutes').eq('user_id', targetUid).single().then(r => {
         if (r.data) setPomSettings(r.data)
       })
 
@@ -196,11 +197,6 @@ export default function Dashboard() {
       const sunday = new Date(monday)
       sunday.setDate(sunday.getDate() + 6)
       sunday.setHours(23, 59, 59, 999)
-      supabase.from('study_sessions').select('subject_id,duration_minutes,started_at').eq('user_id', targetUid)
-        .gte('started_at', monday.toISOString())
-        .lte('started_at', sunday.toISOString())
-        .then(r => r.data && setWeekSessions(r.data))
-
       // Haftalık plan
       const weekDates = Array.from({ length: 7 }).map((_, i) => {
         const d = new Date(monday)
@@ -210,7 +206,7 @@ export default function Dashboard() {
 
       Promise.all([
         findWeeklyPlans(supabase, targetUid, monday),
-        supabase.from('video_plan_items').select('*, resources(name, subject_id, avg_video_duration, subjects(name))').eq('user_id', targetUid).in('date', weekDates)
+        supabase.from('video_plan_items').select(`${VIDEO_PLAN_COLUMNS}, resources(name, subject_id, avg_video_duration, subjects(name))`).eq('user_id', targetUid).in('date', weekDates)
       ]).then(async ([wpRes, vpiRes]) => {
         let items: any[] = []
         if (wpRes.data?.length) {
@@ -242,11 +238,22 @@ export default function Dashboard() {
         setWeekPlanItems(items)
       })
 
-      // ── Streak hesaplama ─────────────────────────────────────────
-      supabase.from('study_sessions').select('started_at').eq('user_id', targetUid)
-        .order('started_at', { ascending: false }).limit(500).then(r => {
+      // ── Oturumlar: seri, bu hafta ve dün tek sorguyla ───────────
+      // The last 500 sessions cover the streak; this week and yesterday come from the same rows.
+      // Only if 500 rows do not reach back far enough is the range fetched on its own.
+      const yest = new Date()
+      yest.setDate(yest.getDate() - 1)
+      const yestStart = new Date(yest)
+      yestStart.setHours(0, 0, 0, 0)
+      const yestEnd = new Date(yest)
+      yestEnd.setHours(23, 59, 59, 999)
+      const rangeStart = monday < yestStart ? monday : yestStart
+      const sessionColumns = 'subject_id,resource_id,duration_minutes,started_at'
+      supabase.from('study_sessions').select(sessionColumns).eq('user_id', targetUid)
+        .order('started_at', { ascending: false }).limit(500).then(async r => {
           if (!r.data) return
-          const dates = new Set(r.data.map((s: any) => sessionLocalDate(s.started_at)))
+          const recent = r.data
+          const dates = new Set(recent.map((s: any) => sessionLocalDate(s.started_at)))
           let count = 0
           const today = new Date()
           const todayStr = localDateStr(today)
@@ -260,21 +267,18 @@ export default function Dashboard() {
             checkDate.setDate(checkDate.getDate() - 1)
           }
           setStreak(count)
+
+          let rows: { subject_id: string | null, resource_id: string | null, duration_minutes: number, started_at: string }[] = recent
+          const oldest = recent.at(-1)
+          if (recent.length === 500 && oldest && new Date(oldest.started_at) > rangeStart) {
+            const ranged = await supabase.from('study_sessions').select(sessionColumns).eq('user_id', targetUid)
+              .gte('started_at', rangeStart.toISOString()).lte('started_at', sunday.toISOString())
+            if (ranged.data) rows = ranged.data
+          }
+          const within = (row: { started_at: string }, from: Date, to: Date) => { const time = new Date(row.started_at).getTime(); return time >= from.getTime() && time <= to.getTime() }
+          setWeekSessions(rows.filter(row => within(row, monday, sunday)))
+          setYesterdaySessions(rows.filter(row => within(row, yestStart, yestEnd)))
         })
-      // ── Dün çalışılanlar (Spaced Repetition) ─────────────────────
-      const yest = new Date()
-      yest.setDate(yest.getDate() - 1)
-      const yestStart = new Date(yest)
-      yestStart.setHours(0, 0, 0, 0)
-      const yestEnd = new Date(yest)
-      yestEnd.setHours(23, 59, 59, 999)
-
-      supabase.from('study_sessions').select('subject_id, resource_id, duration_minutes').eq('user_id', targetUid)
-        .gte('started_at', yestStart.toISOString())
-        .lte('started_at', yestEnd.toISOString())
-        .then(r => r.data && setYesterdaySessions(r.data))
-
-
     })
   }, [impersonatedUserId])
 
@@ -532,9 +536,9 @@ export default function Dashboard() {
     const name = actualProfileName(tempName)
     if (!name || impersonatedUserId) return
     const { data: { user }, error: authError } = await getCurrentUser()
-    if (!user || authError) { void Swal.fire('Kaydedilemedi', 'Yeniden giriş yapın.', 'error'); return }
+    if (!user || authError) { void fireSwal('Kaydedilemedi', 'Yeniden giriş yapın.', 'error'); return }
     const { error: profileError } = await supabase.from('profiles').update({ display_name: name }).eq('id', user.id).select('id').single()
-    if (profileError) { void Swal.fire('Ad kaydedilemedi', 'Lütfen tekrar deneyin.', 'error'); return }
+    if (profileError) { void fireSwal('Ad kaydedilemedi', 'Lütfen tekrar deneyin.', 'error'); return }
     await supabase.auth.updateUser({ data: { display_name: name } })
     setDisplayName(name)
     setLeaderboard(prev => prev.map(row => row.user_id === user.id ? { ...row, name } : row))
@@ -547,7 +551,7 @@ export default function Dashboard() {
     const targetUid = impersonatedUserId || (await getCurrentUser()).data.user?.id
     if (targetUid) {
       const { error } = await supabase.from('profiles').update({ daily_message: dailyMessage }).eq('id', targetUid).select('id').single()
-      if (error) { setIsSavingMessage(false); void Swal.fire('Mesaj kaydedilemedi', 'Lütfen tekrar dene.', 'error'); return }
+      if (error) { setIsSavingMessage(false); void fireSwal('Mesaj kaydedilemedi', 'Lütfen tekrar dene.', 'error'); return }
       dailyMessageDirty.current = false
       setLeaderboard(prev => prev.map(p => p.user_id === targetUid ? { ...p, message: dailyMessage } : p))
     }

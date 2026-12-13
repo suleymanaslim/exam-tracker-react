@@ -4,6 +4,7 @@ import { selectedPomodoro, pomodoroChoices, pomodoroMode } from '../lib/pomodoro
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
+import { VIDEO_PLAN_COLUMNS } from '../lib/videoPlanData'
 import { useTimerStore } from '../lib/timerStore'
 import { saveTimerSession } from '../lib/useGlobalTimer'
 import { recoveryFor, isCountUp, recordedMinutes, canContinueRecovery } from '../lib/timerRecovery'
@@ -61,6 +62,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
 
   // Manuel Oturum Modal State
   const [showManualModal, setShowManualModal] = useState(false)
+  const [taskSheetOpen, setTaskSheetOpen] = useState(false)
   const [manualExamId, setManualExamId] = useState('')
   const [manualSubjectId, setManualSubjectId] = useState('')
   const [manualDuration, setManualDuration] = useState<number | ''>(45)
@@ -122,10 +124,10 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
       if (user) {
         const targetUid = impersonatedUserId || user.id
         setUserId(targetUid)
-        supabase.from('exams').select('*').eq('user_id', targetUid).then(r => { if (r.data) setExams(r.data) })
-        supabase.from('subjects').select('*').eq('user_id', targetUid).then(r => { if (r.data) setSubjects(r.data) })
-        supabase.from('resources').select('*').eq('user_id', targetUid).then(r => { if (r.data) setResources(r.data) })
-        supabase.from('pomodoro_settings').select('*').eq('user_id', targetUid).single().then(r => { if (r.data) setSettings(r.data) })
+        supabase.from('exams').select('id,name,color').eq('user_id', targetUid).then(r => { if (r.data) setExams(r.data) })
+        supabase.from('subjects').select('id,exam_id,name').eq('user_id', targetUid).then(r => { if (r.data) setSubjects(r.data) })
+        supabase.from('resources').select('id,subject_id,name,resource_type,url,total_videos').eq('user_id', targetUid).then(r => { if (r.data) setResources(r.data) })
+        supabase.from('pomodoro_settings').select('long_focus_minutes,long_break_minutes,short_focus_minutes,short_break_minutes').eq('user_id', targetUid).single().then(r => { if (r.data) setSettings(r.data) })
 
         const today = new Date()
         const dayOfWeek = today.getDay() === 0 ? 7 : today.getDay()
@@ -133,9 +135,9 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
         
         Promise.all([
           findWeeklyPlans(supabase, targetUid, today),
-          supabase.from('video_plan_items').select('*, resources(name, subject_id, avg_video_duration, subjects(name))').eq('user_id', targetUid).eq('date', todayStr),
+          supabase.from('video_plan_items').select(`${VIDEO_PLAN_COLUMNS}, resources(name, subject_id, avg_video_duration, subjects(name))`).eq('user_id', targetUid).eq('date', todayStr),
           // Yarım kalan parçalı videolar sonraki günlerde de çalışma listesinde görünür.
-          supabase.from('video_plan_items').select('*, resources(name, subject_id, avg_video_duration, subjects(name))').eq('user_id', targetUid)
+          supabase.from('video_plan_items').select(`${VIDEO_PLAN_COLUMNS}, resources(name, subject_id, avg_video_duration, subjects(name))`).eq('user_id', targetUid)
             .lt('date', todayStr).gt('watch_parts_total', 1).is('completion_week', null).order('date')
         ]).then(async ([wp, vpiRes, carryRes]) => {
           let items: any[] = []
@@ -558,10 +560,12 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
 
       <div className={`study-workspace ${(mockExam ? !!mockActive : isTimerActive) ? 'is-focus' : ''}`}>
         <TaskSidebar key={`${userId}:${todayKey}`} userId={userId} todayKey={todayKey} subjectNames={subjectNames} tasks={taskRows} questions={questionRows} selectedId={questionPlanId || selectedTaskId} todayDuration={formatDuration(savedTodayMinutes)} busy={mockExam ? !!mockActive : isTimerActive} error={questionError}
-          onSelectTask={id => { const item = todayPlan.find(task => task.id === id); if (item) { loadPlanItem(item); if (mockExam) navigate('/study') } }} onAdvancePart={id => void advanceVideoPart(id)} advancingPartId={advancingPart} onSelectQuestion={id => { selectQuestion(id); if (mockExam) navigate('/study') }} />
+          sheetOpen={taskSheetOpen} onCloseSheet={() => setTaskSheetOpen(false)}
+          onSelectTask={id => { const item = todayPlan.find(task => task.id === id); if (item) { setTaskSheetOpen(false); loadPlanItem(item); if (mockExam) navigate('/study') } }} onAdvancePart={id => void advanceVideoPart(id)} advancingPartId={advancingPart} onSelectQuestion={id => { setTaskSheetOpen(false); selectQuestion(id); if (mockExam) navigate('/study') }} />
         <section className="study-focus-panel flex min-w-0 flex-col" aria-label={mockExam ? 'Deneme oturumu' : mode === 'questions' ? 'Soru çözümü' : 'Odak oturumu'}>
           {mockExam ? <TimedMockExam userId={userId} exams={exams} subjects={subjects} /> : <>
           {!isTimerActive && <SessionSetup mode={mode} source={selectionSource} examId={selExam} subjectId={selSubject} resourceId={selResource} exams={exams} subjects={subjects} playlists={playlistResources} settings={settings} blocks={pomodoroCount} presets={pomodoroChoices(settings, pomodoro.preferences)} selectedPresetId={selectedPreset.id} presetBusy={pomodoro.loading || pomodoro.saving || pomodoro.readOnly} presetError={pomodoro.error} onPreset={id => void choosePreset(id)} recentSubjectIds={recentSubjectIds} questionTaskCount={questionPlans.length}
+            onOpenTasks={() => setTaskSheetOpen(true)}
             onSource={changeSource} onTimedMockExam={() => navigate('/timed-mock-exam')} onMode={changeMode}
             onExam={id => { setSelExam(id); setSelSubject(''); setSelResource(''); setSelectedTaskId(null) }}
             onSubject={id => { setSelSubject(id); setSelResource(''); setSelectedTaskId(null); rememberSubject(id) }}
@@ -570,7 +574,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
             <TimerControls running={isRunning} started={!!startedAt} isBreak={isBreak} saving={isFinishing}
               disabled={(!isTimerActive && (pomodoro.loading || pomodoro.saving)) || !!mockActive || !selSubject || !userId || ownerId !== userId || !!recovery || isFinishing || (mode === 'questions' && !!questionError)}
               onToggle={toggleTimer} onFinish={() => void endEarly()} onReset={() => void handleReset()} onSkipBreak={skipBreak} />
-            {!selSubject && !isTimerActive && <p className="mt-2 text-xs text-[var(--study-muted)]">{selectionSource === 'plan' ? 'Planından bir görev seç.' : 'Başlamak için ders seç.'}</p>}
+            {!selSubject && !isTimerActive && <p className="mt-2 text-xs text-[var(--study-muted)]">{selectionSource === 'plan' ? <>Planından bir görev seç.<button type="button" className="study-open-tasks study-phone-only mx-auto mt-2" onClick={() => setTaskSheetOpen(true)}>Görev listesini aç</button></> : 'Başlamak için ders seç.'}</p>}
           </FocusTimer>
           {isTimerActive && !isRunning && !isBreak && !recovery && <div className="study-paused-utility flex justify-center pb-4">
             <FocusReset onOpen={stopTimerAlarm} />

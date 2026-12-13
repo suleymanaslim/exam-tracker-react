@@ -37,14 +37,15 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
   - **Soru çöz:** süre tutulur, bitince doğru/yanlış/boş girilir,
   - **Deneme çöz:** süreli deneme ekranına geçer.
   Seçim yapınca panel kapanır.
-- **Planlı görev**: soldaki listeden bugünün video, haftalık plan ve soru görevleri seçilir. Önceki/sonraki günlerin planı önizlenebilir.
+- **Planlı görev**: soldaki listeden bugünün video, haftalık plan ve soru görevleri seçilir. Önceki/sonraki günlerin planı önizlenebilir. Telefonda liste **Görev seç** düğmesiyle alttan açılan bir panelde gelir; görev seçince kapanır.
 - **Serbest çalışma**: sınav ve ders çiplerle seçilir; son çalışılan dersler kısayol olarak görünür. Dersin video listesi varsa oynatma listesi seçilebilir.
 - **Hazır sayaçlar:** Ayarlar → Pomodoro’dan ad, odak (1–180 dk) ve mola (0–60 dk) ile en fazla 20 sayaç. Seçim hesapta saklanır, Dashboard da aynı seçimi kullanır; aktif/duraklatılmış oturumun süresi değişmez. Ek SQL gerekmez.
 - **Oturum kurtarma:** Sekme kapanır veya yenilenirse süre kaybolmaz; kaydedilemeyen oturum onay bekler, aynı oturum iki kez sayılmaz.
 - **Çalışma ekle:** Geçmiş tarihli manuel oturum girişi.
 
 ### Video planı
-- Haftalık video takvimi, kaynak bazında kalan video ve tahmini süre, yazdırılabilir plan.
+- Haftalık video takvimi, kaynak bazında kalan video ve tahmini süre, yazdırılabilir plan. 1440 px’den dar ekranlarda ders paneli takvimin üstünde açılır-kapanır olur; dizüstünde de yedi gün birlikte görünür.
+- Sayfa açılırken yalnızca bu haftadan itibarenki satırlar, yarım kalan parçalı videolar ve eski haftalar için sadece izleme toplamına gereken küçük sütunlar okunur; önceki haftalara gidildikçe o hafta ayrıca yüklenir.
 - Kartlar yalnızca **⋮⋮ tutamağından** sürüklenerek (dokunmatikte kısa basılı tutup), ya da klavyeyle (sol/sağ ok) başka güne taşınır; kartın kendisine dokunmak veya sayfayı kaydırmak kartı taşımaz. İlerleme korunur.
 - İki günün planı gün menüsündeki **Başka günle değiştir…** ile, hedef gün seçilerek değiştirilir. Video eklemek için günün altındaki **Video ekle** kullanılır (ders seçili değilse pencerede sorulur).
 - **Geri al:** Ekleme, taşıma, gün değiştirme, kaydırma, silme, günü temizleme, izleme kaydı ve “Tümünü izlendi say” sonrası ekranın altında 6 sn **Geri al** bildirimi çıkar.
@@ -87,7 +88,7 @@ Gereksinim: **Node.js 24+** (testler `--experimental-strip-types` kullanır).
 ```bash
 git clone https://github.com/suleymanaslim/exam-tracker-react.git
 cd exam-tracker-react
-npm install
+npm ci   # package-lock.json'daki sürümleri birebir kurar
 cp .env.example .env.local
 ```
 
@@ -105,6 +106,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
 | `npm run preview` | Derlemeyi yerelde sun |
 | `npm run lint` | oxlint |
 | `npm test` | Birim ve veritabanı testleri |
+
+> Paket eklerken/güncellerken `npm install <paket>` kullanın ve değişen `package-lock.json`’u da commit edin; böylece herkes ve Cloudflare aynı sürümlerle derler.
 
 > Service role / secret anahtarları **asla** `VITE_` değişkenlerine veya Cloudflare frontend ayarlarına eklenmez.
 
@@ -172,6 +175,7 @@ Sistemde kurulu bir Chromium kullanmak için `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PAT
 
 Cloudflare Git entegrasyonu:
 
+- **Kurulum:** Cloudflare `package-lock.json`’u görünce bağımlılıkları kilitli sürümlerle (`npm ci`) kurar.
 - **Build komutu:** `npm run build`
 - **Çıktı klasörü:** `dist`
 - **Build değişkenleri:** `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` hem production hem preview ortamında tanımlanmalı.

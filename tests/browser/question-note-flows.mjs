@@ -259,6 +259,10 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   await page.screenshot({ path: '/tmp/question-plan-notes-mobile.png', fullPage: true })
   await page.goto(origin + '/study')
+  // Phones: the task list is a bottom sheet opened from the setup panel.
+  // The button reads Görev seç, Görevi değiştir or Soru görevlerini aç depending on the current selection.
+  await page.locator('.study-open-tasks:visible').first().click()
+  await page.getByRole('button', { name: 'Görev listesini kapat' }).waitFor({ state: 'visible' })
   await previousToggle.waitFor()
   const todayTask = page.locator('.study-task-row').filter({ hasText: 'Cümlede anlam' })
   await todayTask.waitFor({ state: 'visible' })

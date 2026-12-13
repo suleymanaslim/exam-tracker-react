@@ -31,8 +31,8 @@ export default function Login() {
   return (
     <main className="login-page">
       <div className="login-shell">
-        <section className="login-intro" aria-label="StudyTracker">
-          <div className="login-brand"><img src="/studytracker-logo.png" width="44" height="44" alt="" /><div><strong>StudyTracker</strong><span>Çalışma alanın</span></div></div>
+        <section className="login-intro" aria-label="ExamTracker">
+          <div className="login-brand"><img src="/studytracker-logo.png" width="44" height="44" alt="" /><div><strong>ExamTracker</strong><span>Çalışma alanın</span></div></div>
           <div className="login-intro-message"><span className="login-eyebrow">KENDİ RİTMİNDE İLERLE</span><h2>Her gün,<br />bir adım ileri.</h2><p>Planın, odağın ve gelişimin<br />aynı yerde.</p></div>
           <div className="login-intro-footer"><span className="login-brand-dot" /> Bugün kendine zaman ayır.</div>
         </section>

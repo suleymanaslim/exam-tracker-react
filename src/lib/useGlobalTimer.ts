@@ -1,14 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bindTimerOwner, useTimerStore } from './timerStore'
 import { recoveryFor, remainingSeconds, sessionPayload, isCountUp, recordedMinutes, canContinueRecovery } from './timerRecovery'
 import type { RecoverySession } from './timerRecovery'
 import { supabase } from './supabase'
 import { persistQuestionSession } from './questionSession'
 import { timerSaveError, timerSaveWasRejected } from './timerSaveError'
-import { sessionCompletionDialog } from './sessionCompletionDialog'
-import { questionCompletionOptions, readQuestionAnswers, lockQuestionInputs } from './questionDialogs'
 import { useAdminStore } from './adminStore'
-import Swal from 'sweetalert2'
 import { playTimerAlarm, stopTimerAlarm } from './timerAudio'
 
 function alarm(title: string, body: string) {
@@ -32,21 +29,42 @@ export async function saveTimerSession(session: RecoverySession) {
   return true
 }
 
+// The recovery dialog is rare, so SweetAlert2 and the dialog helpers load only when one is needed.
+type RecoveryDialogs = { Swal: typeof import('sweetalert2').default } & typeof import('./sessionCompletionDialog') & typeof import('./questionDialogs')
+let recoveryDialogs: Promise<RecoveryDialogs> | null = null
+function loadRecoveryDialogs() {
+  recoveryDialogs ??= Promise.all([import('sweetalert2'), import('./sessionCompletionDialog'), import('./questionDialogs')])
+    .then(([swal, completion, questions]) => ({ Swal: swal.default, ...completion, ...questions }))
+    .catch(error => { recoveryDialogs = null; throw error })
+  return recoveryDialogs
+}
+
 export function useGlobalTimer(authenticatedUserId: string | null) {
   const { impersonatedUserId } = useAdminStore()
   const ownerId = authenticatedUserId ? impersonatedUserId || authenticatedUserId : null
   const state = useTimerStore()
   const savingRef = useRef(false)
   const promptingRef = useRef(false)
+  const [dialogs, setDialogs] = useState<RecoveryDialogs | null>(null)
+  const dialogsRef = useRef<RecoveryDialogs | null>(null)
+  const pendingRecovery = !!ownerId && state.ownerId === ownerId && !!state.recovery
 
   useEffect(() => {
-    if (promptingRef.current) { Swal.close(); promptingRef.current = false }
+    if (!pendingRecovery || dialogs) return
+    let active = true
+    loadRecoveryDialogs().then(loaded => { dialogsRef.current = loaded; if (active) setDialogs(loaded) }).catch(error => console.error('Recovery dialog failed to load:', error))
+    return () => { active = false }
+  }, [pendingRecovery, dialogs])
+
+  useEffect(() => {
+    if (promptingRef.current) { dialogsRef.current?.Swal.close(); promptingRef.current = false }
     stopTimerAlarm()
     bindTimerOwner(ownerId)
   }, [ownerId])
 
   useEffect(() => {
-    if (!ownerId || state.ownerId !== ownerId || !state.recovery || state.isFinishing || promptingRef.current) return
+    if (!dialogs || !ownerId || state.ownerId !== ownerId || !state.recovery || state.isFinishing || promptingRef.current) return
+    const { Swal, sessionCompletionDialog, questionCompletionOptions, readQuestionAnswers, lockQuestionInputs } = dialogs
     const recovery = state.recovery
     const durationLabel = `${recordedMinutes(recovery.durationMinutes)} dakika`
     const questionOptions = recovery.mode === 'questions'
@@ -95,7 +113,7 @@ export function useGlobalTimer(authenticatedUserId: string | null) {
       }
       promptingRef.current = false
     })()
-  }, [ownerId, state.ownerId, state.recovery, state.isFinishing])
+  }, [dialogs, ownerId, state.ownerId, state.recovery, state.isFinishing])
 
   // Run independently of the current route. Reopening the page is handled by hydration above.
   useEffect(() => {

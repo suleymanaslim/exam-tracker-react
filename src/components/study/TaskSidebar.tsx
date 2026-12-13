@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { BookOpen, BookOpenCheck, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, ExternalLink, History, Loader2, Video } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { BookOpen, BookOpenCheck, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, ExternalLink, History, Loader2, Video, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { MAX_DAY_OFFSET, dayPlanTitle, minutesText, shiftDayKey } from '../../lib/dayPlanPreview'
 import { fetchDayPlanPreview } from '../../lib/dayPlanPreviewData'
@@ -16,6 +16,9 @@ interface Props {
   error: string
   onSelectTask: (id: string) => void
   onSelectQuestion: (id: string) => void
+  /** Phones show the list as a bottom sheet; on wider screens these do nothing. */
+  sheetOpen?: boolean
+  onCloseSheet?: () => void
   onAdvancePart?: (id: string) => void
   advancingPartId?: string | null
   userId?: string | null
@@ -61,7 +64,7 @@ function TaskButton({ task, selected, onClick }: { task: TaskRow; selected: bool
   </button>
 }
 
-export default function TaskSidebar({ tasks, questions, selectedId, todayDuration, busy, error, onSelectTask, onSelectQuestion, onAdvancePart, advancingPartId, userId, todayKey, subjectNames }: Props) {
+export default function TaskSidebar({ tasks, questions, selectedId, todayDuration, busy, error, onSelectTask, onSelectQuestion, onAdvancePart, advancingPartId, userId, todayKey, subjectNames, sheetOpen = false, onCloseSheet }: Props) {
   const videos = tasks.filter(task => task.kind === 'video' && !task.carryOver)
   const carried = tasks.filter(task => task.kind === 'video' && task.carryOver)
   const currentQuestions = questions.filter(task => !task.backlog)
@@ -74,6 +77,10 @@ export default function TaskSidebar({ tasks, questions, selectedId, todayDuratio
   const dayKey = canBrowse && offset > 0 ? shiftDayKey(todayKey, offset) : ''
   const previewKey = `${userId}|${dayKey}`
   const shown = offset > 0 && preview?.key === previewKey ? preview : null
+  const sheetRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (sheetOpen) sheetRef.current?.querySelector<HTMLElement>('[data-sheet-close]')?.focus()
+  }, [sheetOpen])
   useEffect(() => {
     if (!dayKey || !userId) return
     let cancelled = false
@@ -84,13 +91,16 @@ export default function TaskSidebar({ tasks, questions, selectedId, todayDuratio
   }, [dayKey, userId, subjectNames, previewKey])
   const title = dayPlanTitle(offset, dayKey)
   const empty = shown?.data && !shown.data.videos.length && !shown.data.weekly.length && !shown.data.questions.length
-  return <aside className="study-task-sidebar" aria-label={title} aria-hidden={busy} inert={busy}>
+  return <>{sheetOpen && <div className="study-sheet-backdrop" aria-hidden="true" onClick={onCloseSheet} />}<aside ref={sheetRef} className={`study-task-sidebar ${sheetOpen ? 'is-sheet-open' : ''}`} aria-label={title} aria-hidden={busy} inert={busy}
+    onKeyDown={event => { if (event.key === 'Escape' && sheetOpen) onCloseSheet?.() }}>
     <div className="study-sidebar-inner flex h-full min-h-0 flex-col">
+      <div className="study-sheet-handle" aria-hidden="true" />
       <div className="flex items-center justify-between gap-1 px-5 pt-5">
-        {canBrowse && <button type="button" className="study-quiet-link study-day-nav rounded-md p-1.5" onClick={() => setOffset(value => Math.max(0, value - 1))} disabled={offset === 0} aria-label="Önceki gün" title="Önceki gün"><ChevronLeft size={16} /></button>}
+        {canBrowse && <button type="button" className="study-quiet-link study-day-nav study-icon-button rounded-md" onClick={() => setOffset(value => Math.max(0, value - 1))} disabled={offset === 0} aria-label="Önceki gün" title="Önceki gün"><ChevronLeft size={16} /></button>}
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight" aria-live="polite">{title}</h2>
-        {canBrowse && <button type="button" className="study-quiet-link study-day-nav rounded-md p-1.5" onClick={() => setOffset(value => Math.min(MAX_DAY_OFFSET, value + 1))} disabled={offset >= MAX_DAY_OFFSET} aria-label="Sonraki gün" title="Sonraki gün"><ChevronRight size={16} /></button>}
-        <Link to="/plan" className="study-quiet-link rounded-md p-2" aria-label="Haftalık planı düzenle" title="Planı düzenle"><ExternalLink size={14} /></Link>
+        {canBrowse && <button type="button" className="study-quiet-link study-day-nav study-icon-button rounded-md" onClick={() => setOffset(value => Math.min(MAX_DAY_OFFSET, value + 1))} disabled={offset >= MAX_DAY_OFFSET} aria-label="Sonraki gün" title="Sonraki gün"><ChevronRight size={16} /></button>}
+        <Link to="/plan" className="study-quiet-link study-icon-button rounded-md" aria-label="Haftalık planı düzenle" title="Planı düzenle"><ExternalLink size={14} /></Link>
+        {onCloseSheet && <button type="button" className="study-quiet-link study-icon-button study-phone-only rounded-md" aria-label="Görev listesini kapat" onClick={onCloseSheet} data-sheet-close><X size={16} /></button>}
       </div>
       {offset > 0 ? <>
         <div className="mx-5 mb-4 mt-3 flex items-center justify-between gap-3 border-b border-[var(--study-line)] pb-4">
@@ -136,5 +146,5 @@ export default function TaskSidebar({ tasks, questions, selectedId, todayDuratio
       </div>
       </>}
     </div>
-  </aside>
+  </aside></>
 }

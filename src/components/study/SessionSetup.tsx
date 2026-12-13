@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { pomodoroMode, type PomodoroPreset } from '../../lib/pomodoroPresets'
-import { BookOpenCheck, Brain, ChevronDown, FileCheck2, History, Settings2, Timer, X } from 'lucide-react'
+import { BookOpenCheck, Brain, ChevronDown, FileCheck2, History, ListChecks, Settings2, Timer, X } from 'lucide-react'
 import type { Exam, Subject, Resource, PomodoroSettings, SessionMode, SelectionSource } from './types'
 
 interface Props {
@@ -30,6 +30,8 @@ interface Props {
   onResource: (id: string) => void
   onBlocks: (count: number) => void
   onSetting: (key: keyof PomodoroSettings, value: number) => void
+  /** Phones: opens the task list, which sits in a bottom sheet there. */
+  onOpenTasks?: () => void
 }
 
 const MODES = [
@@ -39,7 +41,7 @@ const MODES = [
   { key: 'mock', label: 'Deneme çöz', hint: 'Süreli deneme', icon: FileCheck2 },
 ] as const
 
-export default function SessionSetup({ mode, source, examId, subjectId, resourceId, exams, subjects, playlists, settings, blocks, presets, selectedPresetId, presetBusy, presetError, recentSubjectIds = [], questionTaskCount = 0, onPreset, onSource, onMode, onExam, onSubject, onResource, onBlocks, onSetting, onTimedMockExam }: Props) {
+export default function SessionSetup({ mode, source, examId, subjectId, resourceId, exams, subjects, playlists, settings, blocks, presets, selectedPresetId, presetBusy, presetError, recentSubjectIds = [], questionTaskCount = 0, onPreset, onSource, onMode, onExam, onSubject, onResource, onBlocks, onSetting, onTimedMockExam, onOpenTasks }: Props) {
   const family = mode === 'questions' ? 'questions' : mode === 'stopwatch' ? 'stopwatch' : 'focus'
   const subject = subjects.find(item => item.id === subjectId)
   const exam = exams.find(item => item.id === examId)
@@ -114,7 +116,7 @@ export default function SessionSetup({ mode, source, examId, subjectId, resource
     </div>}
     {presetError && <p role="alert" className="mt-2 text-xs text-red-700">{presetError}</p>}
 
-    {family === 'questions' && source === 'free' && questionTaskCount > 0 && <p className="study-setup-note">Soldaki <strong>Soru görevleri</strong> listesinden planlı bir hedef seçersen çözümün o hedefe kaydedilir.</p>}
+    {family === 'questions' && source === 'free' && questionTaskCount > 0 && <p className="study-setup-note"><span className="study-desktop-only">Soldaki</span><span className="study-phone-only">Görev listesindeki</span> <strong>Soru görevleri</strong>nden planlı bir hedef seçersen çözümün o hedefe kaydedilir.{onOpenTasks && <button type="button" className="study-open-tasks study-phone-only" onClick={onOpenTasks}><ListChecks size={15} aria-hidden="true" />Soru görevlerini aç</button>}</p>}
 
     <div className="study-setup-block">
       <div className="study-setup-label"><span>Ne çalışacaksın?</span>
@@ -122,7 +124,10 @@ export default function SessionSetup({ mode, source, examId, subjectId, resource
           {([{ key: 'plan', label: 'Planlı görev' }, { key: 'free', label: 'Serbest çalışma' }] as const).map(option => <button type="button" key={option.key} aria-pressed={source === option.key} onClick={() => onSource(option.key)} className={source === option.key ? 'is-selected' : ''}>{option.label}</button>)}
         </div>
       </div>
-      {source === 'plan' && <p className="study-setup-note">{subject ? <>Seçili görev: <strong>{subject.name}</strong></> : 'Soldaki listeden bugünkü planından bir görev seç.'}</p>}
+      {source === 'plan' && <div className="study-setup-note study-plan-pick">
+        <p>{subject ? <>Seçili görev: <strong>{subject.name}</strong></> : <><span className="study-desktop-only">Soldaki listeden bugünkü planından bir görev seç.</span><span className="study-phone-only">Bugünkü planından bir görev seç.</span></>}</p>
+        {onOpenTasks && <button type="button" className="study-open-tasks study-phone-only" onClick={onOpenTasks}><ListChecks size={15} aria-hidden="true" />{subject ? 'Görevi değiştir' : 'Görev seç'}</button>}
+      </div>}
       {source === 'free' && <div className="study-free-selection">
         {!showPicker && subject && <div className="study-selected-subject" style={{ '--chip-color': examColor(subject.exam_id) } as CSSProperties}>
           <span className="study-chip-dot" aria-hidden="true" />

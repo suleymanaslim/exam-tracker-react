@@ -12,7 +12,8 @@ import { buildVideoPlanExport } from '../lib/videoPlanExport'
 import ResetVideoProgressButton from '../components/ResetVideoProgressButton'
 import { isSplitVideo, isPendingVideo, videoDisplayDate, watchedVideos, videoPartLabel } from '../lib/videoWatch'
 import type { VideoWatchState } from '../lib/videoWatch'
-import { fetchVideoPlanItems } from '../lib/videoPlanData'
+import { fetchVideoHistory, fetchVideoPlanItems } from '../lib/videoPlanData'
+import type { VideoHistoryRow } from '../lib/videoPlanData'
 import VideoWeekCalendar from '../components/VideoWeekCalendar'
 import VideoActionMenu from '../components/VideoActionMenu'
 import UndoToast from '../components/UndoToast'
@@ -38,6 +39,8 @@ interface VideoPlanItem extends VideoWatchState {
   id: string; resource_id: string; date: string; video_count: number;
   watched_count?: number; is_completed?: boolean; sort_order?: number;
 }
+
+const RESOURCE_COLUMNS = 'id,user_id,subject_id,name,resource_type,total_videos,avg_video_duration,url'
 
 /* ─────────────── Color Palette ─────────────── */
 const PALETTE = [
@@ -100,6 +103,10 @@ export default function VideoPlan() {
   const [allResources, setAllResources] = useState<Resource[]>([])
   const [resources, setResources] = useState<Resource[]>([])
   const [planItems, setPlanItems] = useState<VideoPlanItem[]>([])
+  // Full rows are loaded from `loadedFrom` on; earlier weeks load when the user goes back to them.
+  // `olderRows` only carries what the per-course watched totals need for everything before that.
+  const [loadedFrom, setLoadedFrom] = useState<string | null>(null)
+  const [olderRows, setOlderRows] = useState<VideoHistoryRow[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const ownerRef = useRef<string | null>(null)
@@ -132,21 +139,27 @@ export default function VideoPlan() {
   }), [startDate])
 
   /* ─── Data ─── */
+  const startKeyRef = useRef(localDateStr(startDate))
+  useEffect(() => { startKeyRef.current = localDateStr(startDate) }, [startDate])
   const loadData = useCallback(async (uid: string) => {
     const version = ++loadVersion.current
     setLoading(true); setLoadError('')
     try {
-      const [resR, planR, subR] = await Promise.all([
-        supabase.from('resources').select('*').eq('user_id', uid),
-        fetchVideoPlanItems(supabase, uid),
+      const thisWeek = localDateStr(getMonday(new Date()))
+      const from = startKeyRef.current < thisWeek ? startKeyRef.current : thisWeek
+      const [resR, plan, history, subR] = await Promise.all([
+        supabase.from('resources').select(RESOURCE_COLUMNS).eq('user_id', uid),
+        fetchVideoPlanItems(supabase, uid, from),
+        fetchVideoHistory(supabase, uid, from),
         supabase.from('subjects').select('id, name').eq('user_id', uid),
       ])
-      for (const result of [resR, planR, subR]) if (result.error) throw result.error
+      for (const result of [resR, subR]) if (result.error) throw result.error
       if (ownerRef.current !== uid || version !== loadVersion.current) return
       const subjectsById = new Map((subR.data || []).map(subject => [subject.id, subject]))
       const merged = (resR.data || []).map(r => ({ ...r, subject_name: subjectsById.get(r.subject_id)?.name || 'Bilinmeyen Ders' }))
       setAllResources(merged); setResources(merged.filter(r => r.resource_type === 'video_ders'))
-      setPlanItems(planR.data || [])
+      const loaded = new Set(plan.map(item => item.id))
+      setPlanItems(plan); setOlderRows(history.filter(row => !loaded.has(row.id))); setLoadedFrom(from)
     } catch {
       if (ownerRef.current === uid && version === loadVersion.current) setLoadError('Video planı yüklenemedi. Bağlantını kontrol edip tekrar dene.')
     } finally { if (ownerRef.current === uid && version === loadVersion.current) setLoading(false) }
@@ -155,7 +168,7 @@ export default function VideoPlan() {
   useEffect(() => {
     let active = true
     ownerRef.current = null; loadVersion.current++
-    setUserId(null); setPlanItems([]); setResources([]); setAllResources([]); setSelectedResId(null); setLoading(true)
+    setUserId(null); setPlanItems([]); setOlderRows([]); setLoadedFrom(null); setResources([]); setAllResources([]); setSelectedResId(null); setLoading(true)
     void getCurrentUser().then(({ data: { user } }) => {
       if (!active) return
       if (!user) { setLoading(false); return }
@@ -164,6 +177,29 @@ export default function VideoPlan() {
     })
     return () => { active = false; ownerRef.current = null; loadVersion.current++ }
   }, [impersonatedUserId, loadData])
+
+  /* Going back past the loaded weeks reads just that range and adds it. */
+  const startKey = localDateStr(startDate)
+  useEffect(() => {
+    if (!userId || !loadedFrom || loading || startKey >= loadedFrom) return
+    const owner = userId, until = loadedFrom
+    let active = true
+    void fetchVideoPlanItems(supabase, owner, startKey, until).then(rows => {
+      if (!active || ownerRef.current !== owner) return
+      const added = new Set(rows.map(row => row.id))
+      setPlanItems(previous => { const known = new Set(previous.map(item => item.id)); return [...previous, ...rows.filter(row => !known.has(row.id))] })
+      setOlderRows(previous => previous.filter(row => !added.has(row.id)))
+      setLoadedFrom(startKey)
+    }).catch(() => { if (active) setLoadError('Bu haftanın videoları yüklenemedi. Bağlantını kontrol edip tekrar dene.') })
+    return () => { active = false }
+  }, [userId, loadedFrom, loading, startKey])
+
+  const watchedByResource = useMemo(() => {
+    const totals = new Map<string, number>()
+    const add = (row: VideoHistoryRow) => totals.set(row.resource_id, (totals.get(row.resource_id) || 0) + watchedVideos(row))
+    planItems.forEach(add); olderRows.forEach(add)
+    return totals
+  }, [planItems, olderRows])
 
   /* ─── Undo ─── */
   /** Writes rows back exactly as they were before an action; deleted rows are re-created with the same id. */
@@ -648,16 +684,16 @@ export default function VideoPlan() {
 
       {loadError && <div className="video-load-error" role="alert">{loadError}<button type="button" onClick={() => userId && void loadData(userId)}>Tekrar dene</button></div>}
       {/* MAIN */}
-      <div className="video-plan-columns flex flex-col lg:flex-row gap-3 min-h-0">
+      <div className="video-plan-columns flex flex-col min-[1440px]:flex-row gap-3 min-h-0">
 
         {/* LEFT: Dersler */}
-        <div className={`video-resource-panel ${mobileResourcesOpen ? 'is-expanded' : ''} w-full lg:w-64 flex flex-col shrink-0 lg:min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-white`}>
+        <div className={`video-resource-panel ${mobileResourcesOpen ? 'is-expanded' : ''} w-full min-[1440px]:w-64 flex flex-col shrink-0 min-[1440px]:min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-white`}>
           <div className="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
             <span className="video-resource-title text-[14px] font-semibold flex items-center gap-2">Dersler
               <span className="text-[11px] text-slate-400 bg-slate-100 rounded-full px-1.5 py-0.5 font-semibold tabular-nums">{resources.length}</span>
             </span>
             <button type="button" className="video-resource-toggle" aria-expanded={mobileResourcesOpen} aria-controls="video-resource-list" onClick={() => setMobileResourcesOpen(value => !value)}><span>Dersler <b>{resources.length}</b></span>{selectedResId && <small>{cleanName(resources.find(resource => resource.id === selectedResId)?.name)}</small>}<ChevronDown size={14} /></button>
-            <button onClick={handleAddResourceToPlan} className="h-6 px-2 rounded-md bg-slate-900 text-white flex items-center gap-1 text-[12px] font-medium hover:bg-slate-700 transition-colors">
+            <button onClick={handleAddResourceToPlan} className="video-resource-add h-8 px-3 rounded-md bg-slate-900 text-white flex items-center gap-1 text-[13px] font-medium hover:bg-slate-700 transition-colors">
               <Plus className="h-3 w-3" /> Ekle
             </button>
           </div>
@@ -675,8 +711,7 @@ export default function VideoPlan() {
             ) : (
               resources.map(res => {
                 const c = hashColor(res.subject_id)
-                const items = planItems.filter(p => p.resource_id === res.id)
-                const watched = items.reduce((s, p) => s + (watchedVideos(p)), 0)
+                const watched = watchedByResource.get(res.id) || 0
                 const total = res.total_videos || 0
                 const remaining = Math.max(0, total - watched)
                 const done = total > 0 && remaining === 0
@@ -689,14 +724,10 @@ export default function VideoPlan() {
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.dot }}></span>
                       <span className="text-[14px] font-medium truncate flex-1">{cleanName(res.name)}</span>
-                      <span className="flex items-center gap-0.5 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
-                        <button onClick={e => { e.stopPropagation(); handleEditResource(res) }} title="Düzenle" className="p-1 rounded text-slate-300 hover:text-slate-700 hover:bg-slate-100 transition-colors">
-                          <Settings className="h-3 w-3" />
-                        </button>
-                        <button onClick={e => { e.stopPropagation(); handleHideResource(res) }} title="Gizle" className="p-1 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors">
-                          <EyeOff className="h-3 w-3" />
-                        </button>
-                      </span>
+                      <span onClick={e => e.stopPropagation()}><VideoActionMenu label={`${cleanName(res.name)} işlemleri`} actions={[
+                        { label: 'Düzenle', icon: <Settings size={15} />, onSelect: () => handleEditResource(res) },
+                        { label: 'Listeden gizle', icon: <EyeOff size={15} />, danger: true, onSelect: () => void handleHideResource(res) },
+                      ]} /></span>
                     </div>
                     {editingRes?.id === res.id ? (
                       <div className="mt-2 p-2 bg-white rounded border border-slate-200 ml-4" onClick={e => e.stopPropagation()}>

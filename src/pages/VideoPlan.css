@@ -72,7 +72,9 @@
 .video-action-menu button.is-danger:hover,.video-action-menu button.is-danger:focus-visible{background:#fff4f4}
 .video-action-menu button:disabled{opacity:.4;cursor:default}
 .video-action-menu svg{flex-shrink:0}
-@media(min-width:601px) and (max-width:1199px){.video-week-board{min-width:1120px}}
+@media(min-width:601px) and (max-width:1023px){.video-week-board{min-width:1120px}}
+/* Laptops: the course panel sits above the calendar, so all seven days fit. */
+@media(min-width:1024px) and (max-width:1439px){.video-week-board{min-width:860px}}
 @media(max-width:600px){
   .video-plan-header{align-items:flex-start;gap:12px}
   .video-plan-toolbar{width:100%;gap:7px}
@@ -116,10 +118,10 @@
 .video-resource-list::-webkit-scrollbar{width:6px}
 .video-resource-list::-webkit-scrollbar-thumb{background:transparent;border-radius:6px}
 .video-resource-list:hover::-webkit-scrollbar-thumb,.video-resource-list:focus-within::-webkit-scrollbar-thumb{background:#cbd8e9}
-@media(min-width:1024px){
+@media(min-width:1440px){
   .video-resource-panel{position:sticky;top:12px;max-height:calc(100dvh - 24px)}
 }
-@media(max-width:1023px){
+@media(max-width:1439px){
   .video-resource-title{display:none}
   .video-resource-toggle{display:flex;align-items:center;gap:8px;min-width:0;flex:1;min-height:32px;padding:0 9px 0 0;border:0;background:transparent;color:#344b68;text-align:left;font-size:14px;font-weight:600}
   .video-resource-toggle>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
@@ -132,3 +134,15 @@
   .video-resource-panel.is-expanded .video-resource-list{max-height:min(60dvh,520px)}
 }
 .video-swap-text{margin:0 0 4px;color:#52667e;font-size:15px}
+.video-resource-list .video-menu-trigger{width:32px;height:32px;min-height:32px;margin:-6px -6px -6px 0}
+@media(pointer:coarse){.video-resource-list .video-menu-trigger{width:40px;height:40px;min-height:40px}.video-resource-add{min-height:40px}}
+@media(pointer:coarse){.video-card-drag-handle{width:36px;height:36px;right:36px;top:0}}
+/* Laptops: narrower day columns, so the drag handle and menu get their own top row and the title uses the full card width. */
+@media(min-width:1024px) and (max-width:1439px){
+  .video-plan-card{height:140px}
+  .video-card-heading{display:block;min-height:0;padding-top:22px}
+  .video-plan-card:not(.is-locked) .video-card-heading h3{padding-right:0}
+  .video-card-heading .video-action-control{position:absolute;top:3px;right:4px;margin:0}
+  .video-card-drag-handle{right:34px}
+  .video-card-source{-webkit-line-clamp:1}
+}

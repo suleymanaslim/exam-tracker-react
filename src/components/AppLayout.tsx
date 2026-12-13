@@ -118,7 +118,7 @@ export default function AppLayout({ userId }: { userId: string }) {
     <div className="app-shell flex h-dvh w-full overflow-hidden bg-[#f0f4f8]">
       <MockRuntime ownerId={contextReady ? impersonatedUserId || userId : null} />
       <aside className={`app-sidebar ${expanded ? 'is-expanded' : 'is-collapsed'}`} onMouseEnter={() => scheduleSidebar(true, 120)} onMouseLeave={() => scheduleSidebar(false, 320)} onFocus={() => scheduleSidebar(true, 0)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) scheduleSidebar(false, 320) }}>
-        <div className="app-brand"><img className="app-brand-image" src="/studytracker-logo.png" alt="StudyTracker logosu" width="36" height="36" /><div className="app-nav-label"><strong>StudyTracker</strong><span>Çalışma alanın</span></div></div>
+        <div className="app-brand"><img className="app-brand-image" src="/studytracker-logo.png" alt="ExamTracker logosu" width="36" height="36" /><div className="app-nav-label"><strong>ExamTracker</strong><span>Çalışma alanın</span></div></div>
 
         <StudyTimerBadge />
         <nav className="app-nav" aria-label="Ana gezinme">
@@ -141,7 +141,7 @@ export default function AppLayout({ userId }: { userId: string }) {
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#edf2f8]">
                 <img src="/studytracker-logo.png" alt="" className="h-7 w-7 rounded-lg" />
               </div>
-              <span className="text-[16px] font-semibold text-[#24354a]">StudyTracker</span>
+              <span className="text-[16px] font-semibold text-[#24354a]">ExamTracker</span>
             </div>
             <StudyTimerBadge mobile />
           </div>

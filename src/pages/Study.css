@@ -317,3 +317,35 @@
 @media (max-width: 480px) { .study-setup-toggle { padding: 4px 6px; } }
 .study-toggle-short { display: none; }
 @media (max-width: 480px) { .study-toggle-long { display: none; } .study-toggle-short { display: inline; } }
+
+/* Touch targets: icon buttons at least 36px, part button at least 32px tall. */
+.study-icon-button{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:0}
+.study-part-button{min-height:32px}
+@media(pointer:coarse){.study-icon-button{min-width:40px;min-height:40px}.study-part-button{min-height:40px}}
+
+/* ── Telefonda görev listesi: alttan açılan sayfa ── */
+.study-phone-only, .study-sheet-handle, .study-sheet-backdrop { display: none; }
+.study-plan-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.study-open-tasks { align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--study-accent); border-radius: 8px; background: var(--study-soft); color: var(--study-ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.study-open-tasks:focus-visible { outline: 2px solid var(--study-accent); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .study-desktop-only { display: none; }
+  .study-phone-only { display: inline; }
+  .study-open-tasks.study-phone-only, .study-icon-button.study-phone-only { display: inline-flex; }
+  .study-setup-note .study-open-tasks { margin-top: 8px; }
+  .study-plan-pick .study-open-tasks { margin-top: 0; }
+  .study-task-sidebar {
+    position: fixed; inset: auto 0 0 0; z-index: 60; max-height: 82dvh;
+    border: 1px solid var(--study-line); border-bottom: 0; border-radius: 16px 16px 0 0;
+    background: var(--study-surface); box-shadow: 0 -12px 32px rgb(0 0 0 / .18);
+    padding-bottom: env(safe-area-inset-bottom);
+    transform: translateY(105%); visibility: hidden;
+    transition: transform 220ms ease, visibility 0s linear 220ms;
+  }
+  .study-task-sidebar.is-sheet-open { transform: none; visibility: visible; transition: transform 220ms ease; }
+  .study-workspace.is-focus .study-task-sidebar.is-sheet-open { display: block; opacity: 1; pointer-events: auto; }
+  .study-sheet-handle { display: block; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 999px; background: var(--study-line); }
+  .study-sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgb(0 0 0 / .35); }
+  .study-task-scroll { max-height: calc(82dvh - 130px); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .study-task-sidebar, .study-task-sidebar.is-sheet-open { transition: none; } }
