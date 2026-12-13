@@ -1,0 +1,12 @@
+.undo-toast-region{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1500;pointer-events:none;width:max-content;max-width:calc(100vw - 24px)}
+.undo-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:12px;background:#24354a;color:#fff;font-size:14px;box-shadow:0 10px 30px #24354a40;animation:undo-toast-in .18s ease-out}
+.undo-toast>span{min-width:0;overflow-wrap:anywhere}
+.undo-toast-action{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:#ffffff1f;color:#fff;font-weight:600;white-space:nowrap;cursor:pointer}
+.undo-toast-action:hover:not(:disabled){background:#ffffff33}
+.undo-toast-close{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#c8d3e1;cursor:pointer}
+.undo-toast-close:hover:not(:disabled){background:#ffffff1a;color:#fff}
+.undo-toast button:focus-visible{outline:2px solid #9fbbe6;outline-offset:2px}
+.undo-toast button:disabled{opacity:.7;cursor:default}
+@keyframes undo-toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:767px){.undo-toast-region{bottom:calc(88px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.undo-toast{animation:none}}

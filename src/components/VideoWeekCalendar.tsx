@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, GripVertical, Plus, SkipForward, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, ArrowUp, Check, GripVertical, Plus, RotateCcw, SkipForward, Trash2, Undo2 } from 'lucide-react'
 import { useVideoCardDrag } from '../lib/useVideoCardDrag'
 import VideoActionMenu from './VideoActionMenu'
 import { isSplitVideo, videoDisplayDate, watchedVideos } from '../lib/videoWatch'
@@ -20,7 +20,9 @@ interface Props {
   onShift: (date: string) => void
   onCompleteDay: (items: CalendarVideo[]) => void
   onMove: (item: CalendarVideo, date: string) => Promise<boolean>
-  onSwap: (from: string, to: string) => void
+  onSwap: (from: string) => void
+  onUnwatch: (item: CalendarVideo) => void
+  onUndoCompletion: (item: CalendarVideo) => void
 }
 const shortDays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 const longDays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar']
@@ -30,10 +32,8 @@ function minutes(value: number) {
   return hours ? `${hours} sa${rest ? ` ${rest} dk` : ''}` : `${rest} dk`
 }
 
-export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, items, resources, color, onAdd, onProgress, onDelete, onReorder, onClear, onShift, onCompleteDay, onSwap, onMove }: Props) {
+export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, items, resources, color, onAdd, onProgress, onDelete, onReorder, onClear, onShift, onCompleteDay, onSwap, onMove, onUnwatch, onUndoCompletion }: Props) {
   const [today] = useState(() => dayKey(new Date()))
-  const [dragSource, setDragSource] = useState<string | null>(null)
-  const [dragTarget, setDragTarget] = useState<string | null>(null)
   const resourcesById = useMemo(() => new Map(resources.map(resource => [resource.id, resource])), [resources])
   const week = useMemo(() => days.map(date => {
     const key = dayKey(date)
@@ -53,22 +53,18 @@ export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, item
         const pending = editable.some(item => watchedVideos(item) < item.video_count)
         const actions = [
           ...(pending ? [{ label: 'Tümünü izlendi say', icon: <Check size={15} />, onSelect: () => onCompleteDay(day.plans) }] : []),
+          ...(editable.length ? [{ label: 'Başka günle değiştir…', icon: <ArrowLeftRight size={15} />, onSelect: () => onSwap(day.key) }] : []),
           { label: 'Planı 1 gün kaydır', icon: <SkipForward size={15} />, onSelect: () => onShift(day.key) },
           ...(day.plans.length ? [{ label: 'Günü temizle', icon: <Trash2 size={15} />, danger: true, onSelect: () => onClear(day.key) }] : []),
         ]
-        return <section key={day.key} data-date={day.key} data-video-drop-date={day.key} aria-label={`${longDays[index]} video planı`} className={`video-day-column ${day.key === today ? 'is-today' : ''} ${index === selectedDay ? 'is-selected' : ''} ${dragTarget === day.key || cardDrag.preview?.target === day.key ? 'is-drag-target' : ''} ${dragSource === day.key ? 'is-drag-source' : ''}`}
-          onDragOver={event => { if (dragSource) { event.preventDefault(); if (dragSource !== day.key) setDragTarget(day.key) } }}
-          onDragLeave={() => setDragTarget(null)}
-          onDrop={event => { event.preventDefault(); const source = event.dataTransfer.getData('text/plain'); setDragTarget(null); setDragSource(null); if (dragSource && source === dragSource && source !== day.key) onSwap(source, day.key) }}>
-          <header className="video-day-heading" draggable={!!editable.length} title={editable.length ? 'Günü sürükleyerek başka günle değiştir' : undefined}
-            onDragStart={event => { event.dataTransfer.setData('text/plain', day.key); event.dataTransfer.effectAllowed = 'move'; setDragSource(day.key) }}
-            onDragEnd={() => { setDragSource(null); setDragTarget(null) }}>
+        return <section key={day.key} data-date={day.key} data-video-drop-date={day.key} aria-label={`${longDays[index]} video planı`} className={`video-day-column ${day.key === today ? 'is-today' : ''} ${index === selectedDay ? 'is-selected' : ''} ${cardDrag.preview?.target === day.key ? 'is-drag-target' : ''}`}>
+          <header className="video-day-heading">
             <span className="video-day-name">{shortDays[index]}</span>
             <div className="video-day-date"><strong>{day.date.getDate()}</strong>{day.key === today && <span>Bugün</span>}</div>
             <p>{day.count ? `${day.count} video · ${minutes(day.minutes)}` : 'Plan yok'}</p>
             <div className="video-day-tools"><VideoActionMenu label={`${longDays[index]} işlemleri`} actions={actions} /></div>
           </header>
-          <div className="video-day-body" onClick={() => onAdd(day.date)}>
+          <div className="video-day-body">
             <div className="video-day-cards">
               {day.plans.map(item => {
                 const resource = resourcesById.get(item.resource_id)
@@ -78,6 +74,8 @@ export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, item
                 const progress = isSplitVideo(item) ? (item.watch_parts_done || 0) / item.watch_parts_total! : watched / item.video_count
                 const moveIndex = editable.findIndex(value => value.id === item.id)
                 const cardActions = [
+                  ...(item.completion_week ? [{ label: 'Tamamlanmayı geri al', icon: <Undo2 size={15} />, onSelect: () => onUndoCompletion(item) }] : []),
+                  ...(!item.completion_week && (watched > 0 || (item.watch_parts_done || 0) > 0) ? [{ label: 'İzlenmedi yap', icon: <RotateCcw size={15} />, onSelect: () => onUnwatch(item) }] : []),
                   ...(!item.completion_week ? [
                     { label: 'Yukarı taşı', icon: <ArrowUp size={15} />, disabled: moveIndex === 0, onSelect: () => onReorder(item, -1) },
                     { label: 'Aşağı taşı', icon: <ArrowDown size={15} />, disabled: moveIndex === editable.length - 1, onSelect: () => onReorder(item, 1) },
@@ -85,8 +83,8 @@ export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, item
                   { label: item.completion_week ? 'İzleme kaydını sil' : 'Planı sil', icon: <Trash2 size={15} />, danger: true, onSelect: () => onDelete(item.id) },
                 ]
                 return <article key={item.id} data-video-id={item.id} className={`video-plan-card ${done ? 'is-done' : ''} ${item.completion_week ? 'is-locked' : ''} ${cardDrag.preview?.item.id === item.id ? 'is-card-drag-source' : ''}`} onClick={event => event.stopPropagation()}>
-                  <button type="button" className="video-card-open" data-print-remove disabled={cardDrag.moving || !!item.completion_week || !resource} onPointerDown={event => cardDrag.start(event, item)} onPointerMove={cardDrag.move} onPointerUp={cardDrag.end} onPointerCancel={cardDrag.cancel} onLostPointerCapture={cardDrag.cancel} aria-label={item.completion_week ? 'Pazartesiye kaydedilen 1 video' : `${resource?.name || names.label} izleme ilerlemesi`} title={item.completion_week ? 'Kaydedildi. Bu kayıt yalnızca silinebilir.' : 'İzleme durumunu güncelle'} onClick={event => { event.stopPropagation(); onProgress(item, resource) }} />
-                  {!item.completion_week && <button type="button" className="video-card-drag-handle" data-print-remove aria-label={`${names.label} başka güne taşı`} title="Tut ve sürükle · klavyede sol/sağ ok tuşları" disabled={cardDrag.moving}
+                  <button type="button" className="video-card-open" data-print-remove disabled={cardDrag.moving || !!item.completion_week || !resource} aria-label={item.completion_week ? 'Pazartesiye kaydedilen 1 video' : `${resource?.name || names.label} izleme ilerlemesi`} title={item.completion_week ? 'Kaydedildi. Geri almak için ⋯ menüsünü kullan.' : 'İzleme durumunu güncelle'} onClick={event => { event.stopPropagation(); onProgress(item, resource) }} />
+                  {!item.completion_week && <button type="button" className="video-card-drag-handle" data-print-remove aria-label={`${names.label} başka güne taşı`} title="Basılı tutup sürükle · klavyede sol/sağ ok tuşları" disabled={cardDrag.moving}
                     onPointerDown={event => cardDrag.start(event, item)} onPointerMove={cardDrag.move} onPointerUp={cardDrag.end} onPointerCancel={cardDrag.cancel} onLostPointerCapture={cardDrag.cancel}
                     onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const target = week[index + (event.key === 'ArrowLeft' ? -1 : 1)]; if (target) void cardDrag.saveMove(item, target.key, true) } }}><GripVertical size={16} /></button>}
                   <div className="video-card-heading"><h3 title={resource?.subject_name} style={{ color: palette.text }}><i style={{ background: palette.dot }} />{names.label}</h3><VideoActionMenu label={`${resource?.name || names.label} seçenekleri`} actions={cardActions} /></div>

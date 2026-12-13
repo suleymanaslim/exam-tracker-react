@@ -74,15 +74,6 @@
 .video-action-menu svg{flex-shrink:0}
 @media(min-width:601px) and (max-width:1199px){.video-week-board{min-width:1120px}}
 @media(max-width:600px){
-  .video-resource-title{display:none}
-  .video-resource-toggle{display:flex;align-items:center;gap:8px;min-width:0;flex:1;min-height:32px;padding:0 9px 0 0;border:0;background:transparent;color:#344b68;text-align:left;font-size:14px;font-weight:600}
-  .video-resource-toggle>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
-  .video-resource-toggle b{padding:2px 6px;border-radius:12px;background:#f1f5f9;color:#71849d;font-size:11px}
-  .video-resource-toggle small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#62748b;font-size:11px;font-weight:400}
-  .video-resource-toggle svg{margin-left:auto;flex-shrink:0;transition:transform .15s}
-  .video-resource-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
-  .video-resource-panel:not(.is-expanded) .video-resource-list{display:none}
-  .video-resource-panel .video-resume{max-height:140px;overflow-y:auto;flex-shrink:0}
   .video-plan-header{align-items:flex-start;gap:12px}
   .video-plan-toolbar{width:100%;gap:7px}
   .video-week-navigation{order:3;width:100%;justify-content:space-between}
@@ -118,3 +109,26 @@
 .video-calendar{min-width:0}.video-card-drag-handle{position:absolute;right:32px;top:3px;z-index:3;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#7b8ca0;cursor:grab;touch-action:none}.video-card-drag-handle:hover{background:#edf3fb;color:#4269a8}.video-card-drag-handle:focus-visible{outline:2px solid #4269a8;outline-offset:1px}.video-plan-card:not(.is-locked) .video-card-heading h3{padding-right:24px}.video-card-open{touch-action:pan-y}.is-dragging-card{user-select:none;cursor:grabbing}.video-plan-card.is-card-drag-source{opacity:.4;border-style:dashed}.video-card-drag-preview{position:fixed;z-index:2000;pointer-events:none;max-width:180px;padding:10px 14px;background:#fff;border:2px solid #4269a8;border-radius:10px;box-shadow:0 8px 25px #24354a26;font-size:14px;color:#24354a}.video-card-drag-preview span{display:block;font-size:12px;color:#62748b}.video-drag-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.video-mobile-days button.is-card-drop-target{outline:2px solid #4269a8;background:#dae7fb}
 
 .video-mobile-days{position:sticky;top:0;background:#f5f7fa;z-index:5}
+
+/* Course panel: collapsible below desktop, sticky and calendar-height on desktop; the list never gets a squeezed inner scroll box. */
+.video-resource-list{scrollbar-width:thin;scrollbar-color:transparent transparent;overscroll-behavior:contain}
+.video-resource-list:hover,.video-resource-list:focus-within{scrollbar-color:#cbd8e9 transparent}
+.video-resource-list::-webkit-scrollbar{width:6px}
+.video-resource-list::-webkit-scrollbar-thumb{background:transparent;border-radius:6px}
+.video-resource-list:hover::-webkit-scrollbar-thumb,.video-resource-list:focus-within::-webkit-scrollbar-thumb{background:#cbd8e9}
+@media(min-width:1024px){
+  .video-resource-panel{position:sticky;top:12px;max-height:calc(100dvh - 24px)}
+}
+@media(max-width:1023px){
+  .video-resource-title{display:none}
+  .video-resource-toggle{display:flex;align-items:center;gap:8px;min-width:0;flex:1;min-height:32px;padding:0 9px 0 0;border:0;background:transparent;color:#344b68;text-align:left;font-size:14px;font-weight:600}
+  .video-resource-toggle>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .video-resource-toggle b{padding:2px 6px;border-radius:12px;background:#f1f5f9;color:#71849d;font-size:11px}
+  .video-resource-toggle small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#62748b;font-size:11px;font-weight:400}
+  .video-resource-toggle svg{margin-left:auto;flex-shrink:0;transition:transform .15s}
+  .video-resource-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+  .video-resource-panel:not(.is-expanded) .video-resource-list{display:none}
+  .video-resource-panel .video-resume{max-height:140px;overflow-y:auto;flex-shrink:0}
+  .video-resource-panel.is-expanded .video-resource-list{max-height:min(60dvh,520px)}
+}
+.video-swap-text{margin:0 0 4px;color:#52667e;font-size:15px}

@@ -231,6 +231,7 @@ try {
   const touchStart = await grip.boundingBox(), touchEnd = await page.locator('.question-day-nav [data-question-drop-date="2026-10-24"]').boundingBox()
   const cdp = await context.newCDPSession(page)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: touchStart.x + 10, y: touchStart.y + 10 }] })
+  await page.waitForTimeout(350) // touch drags start after a short press-and-hold
   for (let i = 1; i <= 12; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: touchStart.x + 10 + (touchEnd.x + 10 - touchStart.x - 10) * i / 12, y: touchStart.y + 10 + (touchEnd.y + 10 - touchStart.y - 10) * i / 12 }] })
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await page.locator('.question-day[data-question-drop-date="2026-10-24"] [data-question-id]').waitFor({ state: 'visible' })

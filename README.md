@@ -45,8 +45,11 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 
 ### Video planı
 - Haftalık video takvimi, kaynak bazında kalan video ve tahmini süre, yazdırılabilir plan.
-- Kartlar sürükle-bırak, dokunmatik tutamaç veya klavye (sol/sağ ok) ile başka güne taşınır; ilerleme korunur.
-- **Parçalı izleme:** Tek videolu görevler 2, 3 veya 4 parçaya bölünebilir. Kısmi izleme izlenen video sayısına eklenmez. Tamamlanınca Türkiye saatine göre o haftanın pazartesisine sabit 1 video yazılır; bu kayıt taşınamaz/düzenlenemez, yalnızca onayla silinir.
+- Kartlar yalnızca **⋮⋮ tutamağından** sürüklenerek (dokunmatikte kısa basılı tutup), ya da klavyeyle (sol/sağ ok) başka güne taşınır; kartın kendisine dokunmak veya sayfayı kaydırmak kartı taşımaz. İlerleme korunur.
+- İki günün planı gün menüsündeki **Başka günle değiştir…** ile, hedef gün seçilerek değiştirilir. Video eklemek için günün altındaki **Video ekle** kullanılır (ders seçili değilse pencerede sorulur).
+- **Geri al:** Ekleme, taşıma, gün değiştirme, kaydırma, silme, günü temizleme, izleme kaydı ve “Tümünü izlendi say” sonrası ekranın altında 6 sn **Geri al** bildirimi çıkar.
+- **İzlenmedi yap:** Kart menüsünden izleme sıfırlanır. Pazartesiye kaydedilmiş parçalı videoda **Tamamlanmayı geri al** videoyu planlandığı güne, son parçası izlenmemiş olarak döndürür (`video_watch_undo.sql` gerekir).
+- **Parçalı izleme:** Tek videolu görevler 2, 3 veya 4 parçaya bölünebilir. Kısmi izleme izlenen video sayısına eklenmez. Tamamlanınca Türkiye saatine göre o haftanın pazartesisine sabit 1 video yazılır; bu kayıt taşınamaz/düzenlenemez, yalnızca onayla silinir veya **Tamamlanmayı geri al** ile plana döndürülür.
 - **Devam eden videolar:** Yarım kalan parçalı videolar sonraki günlerde Çalışma sayfasında kalan parça ve süreyle görünür; **“… parçayı bitirdim”** düğmesiyle ilerleme oradan da kaydedilir.
 
 ### Soru planı
@@ -123,6 +126,7 @@ Temel tablolar (`exams`, `subjects`, `resources`, `study_sessions`, `weekly_plan
 | `exam_results.sql`, `exam_results_draft.sql`, `exam_question_count.sql`, `exam_date.sql`, `exam_templates.sql` | Deneme sonuçları, taslak, soru sayısı, sınav tarihi, hazır sınav şablonları |
 | `video_plans.sql` | Video planı tabloları |
 | `video_watch_parts.sql` | Parçalı video izleme ve pazartesi tamamlanma kaydı |
+| `video_watch_undo.sql` | Pazartesi tamamlanma kaydını geri alma (`undo_video_completion`); `video_watch_parts.sql`’den sonra çalıştırılır |
 | `question_plans.sql` | Soru hedefleri, konu/not, hedef taşıma/kopyalama |
 | `stopwatch_exact_duration.sql` | Kronometre oturumlarında saniye hassasiyetinde süre |
 | `community_visibility.sql` | Dashboard topluluk bölümü görünürlüğü |

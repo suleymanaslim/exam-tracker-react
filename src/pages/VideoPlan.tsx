@@ -15,6 +15,8 @@ import type { VideoWatchState } from '../lib/videoWatch'
 import { fetchVideoPlanItems } from '../lib/videoPlanData'
 import VideoWeekCalendar from '../components/VideoWeekCalendar'
 import VideoActionMenu from '../components/VideoActionMenu'
+import UndoToast from '../components/UndoToast'
+import { useUndoToast } from '../lib/useUndoToast'
 
 /* ─────────────── Types ─────────────── */
 function showPlanError(error: { code?: string; message: string }) {
@@ -73,6 +75,15 @@ function getMonday(d: Date) {
   return new Date(date.setDate(diff))
 }
 
+const LONG_DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar']
+function dayLabel(dateStr: string) {
+  const date = new Date(`${dateStr}T12:00:00`)
+  return `${LONG_DAYS[(date.getDay() + 6) % 7]} ${date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}`
+}
+function escapeHTML(value: string) {
+  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
+}
+
 function fmtMinutes(m: number) {
   if (m <= 0) return '0dk'
   const h = Math.floor(m / 60)
@@ -93,6 +104,9 @@ export default function VideoPlan() {
   const [loadError, setLoadError] = useState('')
   const ownerRef = useRef<string | null>(null)
   const loadVersion = useRef(0)
+  const planRef = useRef<VideoPlanItem[]>([])
+  useEffect(() => { planRef.current = planItems }, [planItems])
+  const undoToast = useUndoToast()
 
 
   /* editing */
@@ -151,15 +165,65 @@ export default function VideoPlan() {
     return () => { active = false; ownerRef.current = null; loadVersion.current++ }
   }, [impersonatedUserId, loadData])
 
+  /* ─── Undo ─── */
+  /** Writes rows back exactly as they were before an action; deleted rows are re-created with the same id. */
+  const restoreRows = useCallback(async (owner: string, snapshot: VideoPlanItem[]): Promise<boolean> => {
+    if (ownerRef.current !== owner || !snapshot.length) return false
+    try {
+      const live = new Map(planRef.current.map(item => [item.id, item]))
+      // A video completed by the action is locked in the database; unlock it first.
+      for (const before of snapshot) {
+        if (!before.completion_week && live.get(before.id)?.completion_week) {
+          const { error } = await supabase.rpc('undo_video_completion', { p_item_id: before.id }).single()
+          if (error) throw error
+        }
+      }
+      const rows = snapshot.filter(before => !(before.completion_week && live.get(before.id)?.completion_week)).map(before => ({
+        id: before.id, user_id: owner, resource_id: before.resource_id, date: before.planned_date && before.completion_week ? before.planned_date : before.date,
+        video_count: before.video_count, sort_order: before.sort_order || 0, watched_count: before.watched_count || 0, is_completed: !!before.is_completed,
+        watch_parts_total: before.watch_parts_total || 1, watch_parts_done: before.watch_parts_done || 0,
+      }))
+      let saved: VideoPlanItem[] = []
+      if (rows.length) {
+        const { data, error } = await supabase.from('video_plan_items').upsert(rows).select()
+        if (error) throw error
+        saved = (data || []) as VideoPlanItem[]
+      }
+      if (ownerRef.current === owner) setPlanItems(previous => {
+        const byId = new Map(saved.map(item => [item.id, item]))
+        const next = previous.map(item => byId.get(item.id) || item)
+        const known = new Set(previous.map(item => item.id))
+        return [...next, ...saved.filter(item => !known.has(item.id))]
+      })
+      return true
+    } catch {
+      if (ownerRef.current === owner) void Swal.fire('Geri alınamadı', 'Değişiklik geri alınamadı. Sayfayı yenileyip kontrol edin.', 'error')
+      return false
+    }
+  }, [])
+  const offerUndo = (owner: string, message: string, snapshot: VideoPlanItem[]) => {
+    const copy = snapshot.map(item => ({ ...item }))
+    undoToast.offer(message, () => restoreRows(owner, copy))
+  }
+
   /* ─── Handlers ─── */
 
   const handleDayClick = async (dateObj: Date) => {
-    if (!userId || !selectedResId) {
-      Swal.fire({ title: 'Kaynak Seçin', text: 'Takvime eklemek için sol panelden bir kaynak seçin.', icon: 'info', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 })
-      return
+    if (!userId) return
+    let resourceId = selectedResId
+    if (!resourceId) {
+      if (!resources.length) { void Swal.fire('Ders yok', 'Önce sol paneldeki Ekle ile bir video kaynağı ekleyin.', 'info'); return }
+      const picked = await Swal.fire({
+        title: 'Hangi ders?', text: `${dayLabel(localDateStr(dateObj))} için video eklenecek ders`,
+        input: 'select', inputOptions: Object.fromEntries(resources.map(resource => [resource.id, `${cleanName(resource.subject_name)} — ${cleanName(resource.name)}`])),
+        inputPlaceholder: 'Ders seçin', showCancelButton: true, confirmButtonText: 'Devam', cancelButtonText: 'Vazgeç',
+        inputValidator: value => value ? null : 'Bir ders seçin.',
+      })
+      if (!picked.isConfirmed || !picked.value) return
+      resourceId = picked.value as string
     }
     const dateStr = localDateStr(dateObj)
-    const res = resources.find(r => r.id === selectedResId)
+    const res = resources.find(r => r.id === resourceId)
     if (!res) return
 
     const { value: count } = await Swal.fire({
@@ -188,11 +252,20 @@ export default function VideoPlan() {
     if (count && count > 0) {
       const maxOrder = planItems.filter(p => p.date === dateStr).reduce((m, p) => Math.max(m, p.sort_order || 0), 0)
       const { data, error } = await supabase.from('video_plan_items').insert({
-        user_id: userId, resource_id: selectedResId,
+        user_id: userId, resource_id: resourceId,
         date: dateStr, video_count: count, sort_order: maxOrder + 1,
       }).select().single()
       if (error) { await showPlanError(error); return }
-      if (data) setPlanItems(p => [...p, data])
+      if (data) {
+        setPlanItems(p => [...p, data])
+        const owner = userId
+        undoToast.offer(`${count} video ${dayLabel(dateStr)} gününe eklendi`, async () => {
+          const { error: undoError } = await supabase.from('video_plan_items').delete().eq('id', data.id).eq('user_id', owner)
+          if (undoError) { void showPlanError(undoError); return false }
+          if (ownerRef.current === owner) setPlanItems(p => p.filter(item => item.id !== data.id))
+          return true
+        })
+      }
     }
   }
 
@@ -202,9 +275,12 @@ export default function VideoPlan() {
       const result = await Swal.fire({ title: 'İzleme kaydı silinsin mi?', text: 'İzlediğiniz video kaydedildi. Silerseniz bu kayıt ve izlenen 1 video toplamdan çıkarılacak.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Kaydı sil', cancelButtonText: 'Vazgeç', confirmButtonColor: '#b94646' })
       if (!result.isConfirmed) return
     }
-    const { error } = await supabase.from('video_plan_items').delete().eq('id', id).eq('user_id', userId!)
+    if (!item || !userId) return
+    const owner = userId
+    const { error } = await supabase.from('video_plan_items').delete().eq('id', id).eq('user_id', owner)
     if (error) { await showPlanError(error); return }
     setPlanItems(p => p.filter(i => i.id !== id))
+    offerUndo(owner, item.completion_week ? 'İzleme kaydı silindi' : 'Video planı silindi', [item])
   }
 
   const handleClearDay = async (dateStr: string) => {
@@ -218,14 +294,26 @@ export default function VideoPlan() {
       confirmButtonColor: '#ef4444',
     })
     if (c.isConfirmed && userId) {
+      const owner = userId
       const { error } = await supabase.from('video_plan_items').delete().in('id', dayItems.map(d => d.id))
       if (error) { await showPlanError(error); return }
       setPlanItems(p => p.filter(i => videoDisplayDate(i) !== dateStr))
+      offerUndo(owner, `${dayLabel(dateStr)} temizlendi`, dayItems)
     }
   }
 
-  const handleSwapDays = useCallback(async (src: string, tgt: string) => {
-    if (src === tgt || !userId) return
+  const handleSwapDays = async (src: string) => {
+    if (!userId) return
+    const choices = days.map(localDateStr).filter(date => date !== src)
+    const picked = await Swal.fire({
+      title: 'Günleri değiştir', html: `<p class="video-swap-text"><strong>${escapeHTML(dayLabel(src))}</strong> planı hangi günle yer değiştirsin?</p>`,
+      input: 'select', inputOptions: Object.fromEntries(choices.map(date => [date, dayLabel(date)])), inputPlaceholder: 'Gün seçin',
+      showCancelButton: true, confirmButtonText: 'Değiştir', cancelButtonText: 'Vazgeç', confirmButtonColor: '#2563eb',
+      inputValidator: value => value ? null : 'Bir gün seçin.',
+    })
+    const tgt = picked.value as string | undefined
+    if (!picked.isConfirmed || !tgt || tgt === src) return
+    const owner = userId
     const srcItems = planItems.filter(p => !p.completion_week && p.date === src)
     const tgtItems = planItems.filter(p => !p.completion_week && p.date === tgt)
     if (!srcItems.length && !tgtItems.length) return
@@ -242,10 +330,10 @@ export default function VideoPlan() {
         const dates = new Map(batch.map(item => [item.id, item.date]))
         return prev.map(item => dates.has(item.id) ? { ...item, date: dates.get(item.id)! } : item)
       })
-      Swal.fire({ icon: 'success', title: 'Taşındı!', toast: true, position: 'top-end', showConfirmButton: false, timer: 1200 })
+      offerUndo(owner, `${dayLabel(src)} ile ${dayLabel(tgt)} yer değiştirdi`, [...srcItems, ...tgtItems])
     }
     setLoading(false)
-  }, [planItems, userId])
+  }
 
   const handleShiftPlan = async (dateStr: string) => {
     const c = await Swal.fire({
@@ -255,6 +343,7 @@ export default function VideoPlan() {
       confirmButtonColor: '#2563eb',
     })
     if (!c.isConfirmed || !userId) return
+    const owner = userId
     const items = planItems.filter(p => !p.completion_week && p.date >= dateStr)
     if (!items.length) { Swal.fire('Bilgi', 'Kaydırılacak plan yok.', 'info'); return }
 
@@ -270,7 +359,7 @@ export default function VideoPlan() {
         const u = batch.find(b => b.id === p.id)
         return u ? { ...p, date: u.date } : p
       }))
-      Swal.fire({ icon: 'success', title: 'Kaydırıldı', toast: true, position: 'top-end', showConfirmButton: false, timer: 1200 })
+      offerUndo(owner, `${items.length} plan 1 gün ileri kaydırıldı`, items)
     }
     setLoading(false)
   }
@@ -332,7 +421,7 @@ export default function VideoPlan() {
     if (result.isConfirmed && result.value && ownerRef.current === owner) {
       const saved = result.value
       setPlanItems(prev => prev.map(current => current.id === saved.id ? saved : current))
-      if (saved.completion_week) void Swal.fire({ icon: 'success', title: '1 video kaydedildi', text: 'Tamamlandığı haftanın pazartesi gününde görebilirsin.', timer: 2000, showConfirmButton: false })
+      offerUndo(owner, saved.completion_week ? '1 video bu haftanın pazartesisine kaydedildi' : 'İzleme ilerlemesi kaydedildi', [item])
     }
   }
 
@@ -357,9 +446,38 @@ export default function VideoPlan() {
       if (ownerRef.current === owner) {
         const saved = new Map((normal.data as VideoPlanItem[]).map(item => [item.id, item]))
         setPlanItems(prev => prev.map(item => saved.get(item.id) || item))
+        offerUndo(owner, `${uncompleted.length} plan izlendi sayıldı`, uncompleted)
       }
     } catch { void Swal.fire('Kaydedilemedi', 'Videoların izlenme durumu kaydedilemedi. Tekrar deneyin.', 'error') }
     finally { if (ownerRef.current === owner) setLoading(false) }
+  }
+
+  const handleUnwatch = async (item: VideoPlanItem) => {
+    if (!userId || item.completion_week) return
+    const owner = userId
+    const response = isSplitVideo(item)
+      ? await supabase.rpc('set_video_watch_parts', { p_item_id: item.id, p_total: item.watch_parts_total, p_done: 0 }).single()
+      : await supabase.from('video_plan_items').update({ watched_count: 0, is_completed: false }).eq('id', item.id).eq('user_id', owner).select().single()
+    if (response.error || !response.data) { void Swal.fire('Kaydedilemedi', 'İzleme durumu değiştirilemedi. Tekrar deneyin.', 'error'); return }
+    if (ownerRef.current !== owner) return
+    const saved = response.data as VideoPlanItem
+    setPlanItems(prev => prev.map(current => current.id === saved.id ? saved : current))
+    offerUndo(owner, 'İzlenmedi olarak işaretlendi', [item])
+  }
+
+  const handleUndoCompletion = async (item: VideoPlanItem) => {
+    if (!userId || !item.completion_week) return
+    const owner = userId
+    const { data, error } = await supabase.rpc('undo_video_completion', { p_item_id: item.id }).single()
+    if (error || !data) {
+      const missing = error && (error.code === 'PGRST202' || error.code === '42883')
+      void Swal.fire('Geri alınamadı', missing ? 'Bu özellik için video_watch_undo.sql dosyasının Supabase üzerinde çalıştırılması gerekiyor.' : 'Tamamlanma geri alınamadı. Tekrar deneyin.', 'error')
+      return
+    }
+    if (ownerRef.current !== owner) return
+    const saved = data as VideoPlanItem
+    setPlanItems(prev => prev.map(current => current.id === saved.id ? saved : current))
+    offerUndo(owner, `Tamamlanma geri alındı · ${dayLabel(saved.date)} planına döndü`, [item])
   }
 
   /* resource actions */
@@ -444,6 +562,7 @@ export default function VideoPlan() {
       if (error || !data || data.id !== item.id || data.date !== date) throw error || new Error('Move could not be verified')
       if (ownerRef.current !== owner) return false
       setPlanItems(previous => previous.map(value => value.id === item.id ? data as VideoPlanItem : value))
+      offerUndo(owner, `Video ${dayLabel(date)} gününe taşındı`, [current])
       return true
     } catch {
       if (ownerRef.current === owner) void Swal.fire('Taşınamadı', 'Video taşınamadı. Planı yenileyip tekrar deneyin; izleme ilerlemeniz korunuyor.', 'error')
@@ -509,7 +628,7 @@ export default function VideoPlan() {
           <p className="suite-eyebrow">VİDEO PROGRAMIN</p>
           <h1 className="text-lg font-semibold tracking-tight">Video planı</h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            {selectedResId ? <span className="text-slate-700 font-medium">Ders seçili — takvimde bir güne tıklayıp video sayısını seçin</span> : 'Soldan ders seçip güne ekleyin. İzlemeyi güncellemek için karta dokunun.'}
+            {selectedResId ? <span className="text-slate-700 font-medium">Ders seçili — takvimde bir güne tıklayıp video sayısını seçin</span> : 'Güne video eklemek için “Video ekle”ye, izlemeyi güncellemek için karta dokunun. Taşımak için ⋮⋮ tutamağını basılı tutup sürükleyin.'}
           </p>
         </div>
         <div className="video-plan-toolbar">
@@ -532,7 +651,7 @@ export default function VideoPlan() {
       <div className="video-plan-columns flex flex-col lg:flex-row gap-3 min-h-0">
 
         {/* LEFT: Dersler */}
-        <div className={`video-resource-panel ${mobileResourcesOpen ? 'is-expanded' : ''} w-full lg:w-64 flex flex-col shrink-0 lg:min-h-0 max-h-[240px] lg:max-h-none overflow-hidden rounded-xl border border-slate-200 bg-white`}>
+        <div className={`video-resource-panel ${mobileResourcesOpen ? 'is-expanded' : ''} w-full lg:w-64 flex flex-col shrink-0 lg:min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-white`}>
           <div className="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
             <span className="video-resource-title text-[14px] font-semibold flex items-center gap-2">Dersler
               <span className="text-[11px] text-slate-400 bg-slate-100 rounded-full px-1.5 py-0.5 font-semibold tabular-nums">{resources.length}</span>
@@ -616,9 +735,11 @@ export default function VideoPlan() {
             onProgress={(item, resource) => void handleProgressClick(item, resource)}
             onDelete={id => void handleDeleteItem(id)} onReorder={(item, direction) => void handleReorderItem(item, direction)}
             onClear={date => void handleClearDay(date)} onShift={date => void handleShiftPlan(date)}
-            onMove={handleMoveItem} onCompleteDay={items => void handleMarkDayWatched(items)} onSwap={(from, to) => void handleSwapDays(from, to)} />
+            onMove={handleMoveItem} onCompleteDay={items => void handleMarkDayWatched(items)} onSwap={from => void handleSwapDays(from)}
+            onUnwatch={item => void handleUnwatch(item)} onUndoCompletion={item => void handleUndoCompletion(item)} />
         </div>
       </div>
+      <UndoToast entry={undoToast.entry} busy={undoToast.busy} onUndo={() => void undoToast.run()} onDismiss={undoToast.dismiss} />
     </div>
   )
 }

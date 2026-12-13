@@ -26,7 +26,7 @@ let videos = [
   { id: 'multi', user_id: uid, resource_id: rid, date: '2026-10-22', video_count: 3, watched_count: 0, is_completed: false, sort_order: 2, watch_parts_total: 1, watch_parts_done: 0, completion_week: null },
 ]
 let failMove = true, moveRequests = 0
-let failSave = true, deleteRequests = 0, visualMode = false
+let failSave = true, deleteRequests = 0, upsertRequests = 0, visualMode = false
 const visualResources = [
   ['education', 'Eğitim Bilimleri ve Türk Milli Eğitim Sistemi', 'Eğitim Bilimleri ve Türk Milli Eğitim Sistemi Video Ders Notları', 40],
   ['history', 'Tarih', 'Tarih Video Ders Notları', 180],
@@ -70,6 +70,15 @@ try {
     else if (table === 'study_sessions') data = sessions
     else if (table === 'video_plan_items') {
       if (method === 'DELETE') { deleteRequests++; const id = url.searchParams.get('id').slice(3); videos = videos.filter(item => item.id !== id); data = null }
+      else if (method === 'POST') {
+        upsertRequests++
+        const rows = Array.isArray(payload) ? payload : [payload]
+        for (const row of rows) { const index = videos.findIndex(item => item.id === row.id); const next = index >= 0 ? { ...videos[index], ...row } : { completion_week: null, ...row }
+          // Mirrors the database trigger: a fully watched split video is recorded on this Monday.
+          if (next.watch_parts_total > 1 && next.watch_parts_done === next.watch_parts_total && !next.completion_week) Object.assign(next, { completion_week: '2026-10-19', planned_date: next.date, date: '2026-10-19', watched_count: 1, is_completed: true })
+          if (index >= 0) videos[index] = next; else videos.push(next) }
+        data = rows.map(row => videos.find(item => item.id === row.id))
+      }
       else if (method === 'PATCH') {
         moveRequests++
         if (failMove) { failMove = false; await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: '503', message: 'fixture failure' }) }); return }
@@ -85,6 +94,10 @@ try {
       const item = videos.find(item => item.id === payload.p_item_id), done = payload.p_done === payload.p_total
       Object.assign(item, { watch_parts_total: payload.p_total, watch_parts_done: payload.p_done, watched_count: done ? 1 : 0, is_completed: done, completion_week: done ? '2026-10-19' : null })
       if (done) { item.planned_date = item.date; item.date = '2026-10-19' }
+      data = accept.includes('vnd.pgrst.object') ? item : [item]
+    } else if (table === 'undo_video_completion') {
+      const item = videos.find(item => item.id === payload.p_item_id)
+      Object.assign(item, { date: item.planned_date || item.date, completion_week: null, watch_parts_done: item.watch_parts_total - 1, watched_count: 0, is_completed: false })
       data = accept.includes('vnd.pgrst.object') ? item : [item]
     } else if (table === 'add_solved_questions') {
       logs.push({ id: payload.p_entry_id, question_plan_id: payload.p_question_plan_id, session_id: null, user_id: uid, created_at: '2026-10-22T10:01:00Z', solved_questions: payload.p_questions, correct_questions: payload.p_correct, wrong_questions: payload.p_wrong, note: payload.p_note })
@@ -122,8 +135,8 @@ try {
   await page.locator('.app-sidebar a[href="/videos"]').click()
   await page.setViewportSize({ width: 1920, height: 1080 })
   const card = id => page.locator(`[data-video-id="${id}"]`)
-  async function mouseMoveCard(id, date) {
-    const start = await card(id).locator('.video-card-open').boundingBox()
+  async function mouseMoveCard(id, date, from = '.video-card-drag-handle') {
+    const start = await card(id).locator(from).boundingBox()
     const target = await page.locator(`[data-date="${date}"] .video-day-heading`).boundingBox()
     await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
     await page.mouse.down()
@@ -131,6 +144,14 @@ try {
     await page.mouse.up()
   }
   await card('multi').waitFor()
+  // Dragging the card body (not the grip) never moves it, so stray drags are harmless.
+  await mouseMoveCard('multi', '2026-10-23', '.video-card-open')
+  await page.waitForTimeout(200)
+  assert.equal(moveRequests, 0, 'Card body drag must not move the video')
+  assert.equal(videos[1].date, '2026-10-22')
+  if (await page.locator('.swal2-popup:visible').count()) { await page.getByRole('button', { name: 'Vazgeç', exact: true }).click(); await page.locator('.swal2-popup').waitFor({ state: 'hidden' }) }
+  // Day headings are no longer drag-and-drop swap targets.
+  assert.equal(await page.locator('.video-day-heading[draggable=true]').count(), 0)
   await mouseMoveCard('multi', '2026-10-23')
   await page.getByRole('heading', { name: 'Taşınamadı', exact: true }).waitFor()
   assert.equal(videos[1].date, '2026-10-22')
@@ -140,6 +161,13 @@ try {
   await page.locator('[data-date="2026-10-23"] [data-video-id="multi"]').waitFor()
   assert.equal(videos[0].date, '2026-10-22')
   assert.equal(await page.locator('.swal2-popup:visible').count(), 0)
+  // Every move offers an undo that restores the original day.
+  await page.getByRole('button', { name: 'Geri al', exact: true }).click()
+  await page.locator('[data-date="2026-10-22"] [data-video-id="multi"]').waitFor()
+  assert.equal(videos[1].date, '2026-10-22')
+  assert.equal(upsertRequests, 1)
+  await mouseMoveCard('multi', '2026-10-23')
+  await page.locator('[data-date="2026-10-23"] [data-video-id="multi"]').waitFor()
   await card('multi').locator('.video-card-drag-handle').focus()
   await page.keyboard.press('ArrowLeft')
   await page.locator('[data-date="2026-10-22"] [data-video-id="multi"]').waitFor()
@@ -151,7 +179,16 @@ try {
   const touchStart = await handle.boundingBox()
   const touchEnd = await page.locator('.video-mobile-days [data-video-drop-date="2026-10-23"]').boundingBox()
   const cdp = await context.newCDPSession(page)
+  const movesBeforeSwipe = moveRequests
+  // A quick swipe over the grip (no press-and-hold) is treated as scrolling, not a move.
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: touchStart.x + 14, y: touchStart.y + 14 }] })
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: touchStart.x + 14 + i * 20, y: touchStart.y + 14 - i * 20 }] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(200)
+  assert.equal(moveRequests, movesBeforeSwipe, 'A quick swipe must not move a card')
+  await handle.scrollIntoViewIfNeeded()
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: touchStart.x + 14, y: touchStart.y + 14 }] })
+  await page.waitForTimeout(350)
   for (let i = 1; i <= 12; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: touchStart.x + 14 + (touchEnd.x + 15 - touchStart.x - 14) * i / 12, y: touchStart.y + 14 + (touchEnd.y + 15 - touchStart.y - 14) * i / 12 }] })
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await page.locator('[data-date="2026-10-23"] [data-video-id="multi"]').waitFor({ state: 'visible' })
@@ -188,8 +225,8 @@ try {
   assert.equal(await page.getByRole('button', { name: '2 parçadan 1 tamamlandı', exact: true }).getAttribute('aria-pressed'), 'true')
   await page.getByRole('button', { name: '2 parçadan 2 tamamlandı', exact: true }).click()
   await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
-  await page.getByText('1 video kaydedildi', { exact: true }).waitFor()
-  await page.getByText('1 video kaydedildi', { exact: true }).waitFor({ state: 'hidden' })
+  await page.getByText('1 video bu haftanın pazartesisine kaydedildi', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Bildirimi kapat', exact: true }).click()
   await page.getByRole('button', { name: 'Bugün', exact: true }).click()
   const completed = page.getByRole('button', { name: 'Pazartesiye kaydedilen 1 video', exact: true })
   await completed.waitFor()
@@ -207,9 +244,23 @@ try {
   await page.locator('.swal2-popup').waitFor({ state: 'hidden' })
   // On a touch viewport the delete action is visible and asks before removing a log.
   await page.setViewportSize({ width: 768, height: 1024 })
-  const requestRemoval = async () => {
+  const openCompletedMenu = async () => {
     await page.locator('[data-video-id="single"]').getByRole('button', { name: 'Dil dersleri seçenekleri', exact: true }).click()
-    assert.equal(await page.getByRole('menuitem').count(), 1, 'Completed records only expose deletion')
+    assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Tamamlanmayı geri al', 'İzleme kaydını sil'], 'Completed records can be undone or deleted only')
+  }
+  // Undoing completion returns the video to its planned day with the last part unwatched.
+  await openCompletedMenu()
+  await page.getByRole('menuitem', { name: 'Tamamlanmayı geri al', exact: true }).click()
+  await page.locator('[data-date="2026-10-22"] [data-video-id="single"]').waitFor()
+  assert.equal(videos[0].completion_week, null)
+  assert.equal(videos[0].watch_parts_done, 1)
+  // ...and that undo can itself be undone, which completes the video again.
+  await page.getByRole('button', { name: 'Geri al', exact: true }).click()
+  await completed.waitFor()
+  assert.equal(videos[0].watch_parts_done, 2)
+  await page.getByRole('button', { name: 'Bildirimi kapat', exact: true }).click().catch(() => {})
+  const requestRemoval = async () => {
+    await openCompletedMenu()
     await page.getByRole('menuitem', { name: 'İzleme kaydını sil', exact: true }).click()
   }
   await requestRemoval()
@@ -222,6 +273,11 @@ try {
   await completed.waitFor({ state: 'hidden' })
   assert.equal(deleteRequests, 1)
   await page.locator('.swal2-popup').waitFor({ state: 'hidden' })
+  // A deletion can be undone; the record comes back with the same id.
+  await page.getByRole('button', { name: 'Geri al', exact: true }).click()
+  await completed.waitFor()
+  assert.equal(videos.filter(item => item.id === 'single').length, 1)
+  await page.getByRole('button', { name: 'Bildirimi kapat', exact: true }).click().catch(() => {})
   assert.deepEqual(errors, [])
   await page.screenshot({ path: '/tmp/exam-plan-tablet.png', fullPage: true })
   await page.setViewportSize({ width: 375, height: 812 })
@@ -288,5 +344,5 @@ try {
   await boot.goto(origin + '/login')
   await boot.getByText('Sayfa yüklenemedi. Bağlantını kontrol edip yeniden dene.', { exact: true }).waitFor()
   assert.equal(await boot.getByRole('button', { name: 'Yeniden dene', exact: true }).isVisible(), true)
-  console.log('PASS: history, three-note disclosure, save retry, partial reload, cross-week completion, immutable Monday, multi-video exclusion, confirmed deletion, responsive calendar, menu focus, whole-week phone printing, boot recovery')
+  console.log('PASS: body drag ignored, quick swipe ignored, move/delete/completion undo, history, three-note disclosure, save retry, partial reload, cross-week completion, immutable Monday, multi-video exclusion, confirmed deletion, responsive calendar, menu focus, whole-week phone printing, boot recovery')
 } finally { await browser?.close(); server.closeAllConnections(); await new Promise(r => server.close(r)); clearTimeout(deadline) }
