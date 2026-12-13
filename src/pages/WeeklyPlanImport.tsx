@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import {
   AlertTriangle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCopy, FileJson, History, Info,
-  ListChecks, RotateCcw, Save, Sparkles, UploadCloud, Video, Wand2,
+  ListChecks, Minus, Plus, RotateCcw, Save, Sparkles, UploadCloud, Video, Wand2,
 } from 'lucide-react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
 import { localDayKey, mondayOf } from '../lib/statsPeriod'
 import { profileNameLabel } from '../lib/profileName'
 import {
-  DEFAULT_PLANNER_PROMPT, PLAN_SCHEMA_EXAMPLE, addDays, buildSuggestedPlan, dayName, fillPrompt, levelOptions, minutesLabel,
+  DEFAULT_PLANNER_PROMPT, PLAN_SCHEMA_EXAMPLE, QUESTION_TARGET_RANGE, VIDEO_COUNT_RANGE, addDays, adjustPlanAmount, buildSuggestedPlan, dayName, fillPrompt, levelOptions, minutesLabel,
   parseWeeklyPlan, promptContext, remainingBySubject, weeklyInsights,
 } from '../lib/weeklyPlanner'
 import type { Insight, PlanLevel, PlannerContext } from '../lib/weeklyPlanner'
@@ -28,6 +28,16 @@ interface Profile { id: string; display_name: string | null; email: string | nul
 type Tab = 'json' | 'auto' | 'prompt'
 
 const formatTR = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })
+interface StepperProps { value: number; unit: string; label: string; min: number; max: number; disabled?: boolean; onStep: (direction: 1 | -1) => void }
+/** Lets the admin nudge an imported amount before saving; the saved plan uses the adjusted value. */
+function AmountStepper({ value, unit, label, min, max, disabled, onStep }: StepperProps) {
+  return <span className="wpi-stepper" role="group" aria-label={label}>
+    <button type="button" aria-label={`${label}: azalt`} disabled={disabled || value <= min} onClick={() => onStep(-1)}><Minus size={14} aria-hidden="true" /></button>
+    <output>{value} {unit}</output>
+    <button type="button" aria-label={`${label}: artır`} disabled={disabled || value >= max} onClick={() => onStep(1)}><Plus size={14} aria-hidden="true" /></button>
+  </span>
+}
+
 const toneIcon = (tone: Insight['tone']) => tone === 'warn' ? <AlertTriangle size={15} /> : tone === 'good' ? <CheckCircle2 size={15} /> : <Info size={15} />
 
 export default function WeeklyPlanImport() {
@@ -59,6 +69,9 @@ export default function WeeklyPlanImport() {
   const [prompt, setPrompt] = useState(DEFAULT_PLANNER_PROMPT)
   const [promptSaved, setPromptSaved] = useState(DEFAULT_PLANNER_PROMPT)
   const [history, setHistory] = useState<ImportHistoryRow[]>([])
+  const [adjusted, setAdjusted] = useState(false)
+  const recheckTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(recheckTimer.current), [])
 
   useEffect(() => { if (!isAdmin) navigate('/') }, [isAdmin, navigate])
   // Haftalık Değerlendirme'den gelen Claude planı JSON alanına yazılır; geçmişte tekrar uygulanmasın diye state temizlenir.
@@ -112,9 +125,29 @@ export default function WeeklyPlanImport() {
   const check = async () => {
     if (!parsed.plan || !userId) return
     setBusy(true); setMessage(null)
-    try { setPreview(await runImport(userId, parsed.plan, 'add', origin, true)) }
+    try { setPreview(await runImport(userId, parsed.plan, 'add', origin, true)); setAdjusted(false) }
     catch (error) { setMessage({ tone: 'error', text: weeklyPlanError(error) }) }
     finally { setBusy(false) }
+  }
+
+  // +/− keeps the preview open: counts update at once, then a quiet dry run refreshes warnings for the new amounts.
+  const adjust = (kind: 'video' | 'question', index: number, direction: 1 | -1) => {
+    if (!parsed.plan || !preview || busy) return
+    const next = adjustPlanAmount(parsed.plan, kind, index, direction)
+    if (!next) return
+    const nextDraft = JSON.stringify(next, null, 2)
+    const amount = kind === 'video' ? next.videos![index].count : next.questions![index].target
+    const videos = kind === 'video' ? preview.videos.map(row => row.index === index ? { ...row, count: amount } : row) : preview.videos
+    const questions = kind === 'question' ? preview.questions.map(row => row.index === index ? { ...row, target: amount } : row) : preview.questions
+    const summary = { ...preview, videos, questions, totals: { videos: videos.reduce((sum, row) => sum + row.count, 0), questions: questions.reduce((sum, row) => sum + row.target, 0) } }
+    const key = `${userId}|${nextDraft}`
+    setDraft(nextDraft); setChecked({ key, summary }); setAdjusted(true); setMessage(null)
+    window.clearTimeout(recheckTimer.current)
+    recheckTimer.current = window.setTimeout(() => {
+      void runImport(userId, next, 'add', origin, true)
+        .then(fresh => setChecked(current => current?.key === key ? { key, summary: fresh } : current))
+        .catch(() => { /* the count change is shown already; Kaydet validates again on the server */ })
+    }, 500)
   }
 
   const apply = async (mode: 'add' | 'replace') => {
@@ -133,7 +166,7 @@ export default function WeeklyPlanImport() {
       if (!result.ok) { setPreview(result); setMessage({ tone: 'error', text: 'Plan doğrulanamadı; hiçbir şey kaydedilmedi.' }); return }
       const a = result.applied
       setMessage({ tone: 'ok', text: `Kaydedildi: ${result.totals.videos} video, ${result.totals.questions} soru hedefi.${a?.created_resources ? ` ${a.created_resources} yeni kaynak.` : ''}${mode === 'replace' ? ` ${a?.removed_videos ?? 0} video kaldırıldı, ${a?.archived_questions ?? 0} soru hedefi arşivlendi.` : ''}` })
-      setPreview(null); setDraft(''); setAutoNotes([])
+      setPreview(null); setDraft(''); setAutoNotes([]); setAdjusted(false)
       await load()
     } catch (error) { setMessage({ tone: 'error', text: weeklyPlanError(error) }) }
     finally { setBusy(false) }
@@ -322,17 +355,21 @@ export default function WeeklyPlanImport() {
               <h3>Kaynaklar</h3>
               <ul>{preview.resources.map((r, i) => <li key={i}><span className={`wpi-badge is-${r.action}`}>{r.action === 'create' ? 'yeni' : 'güncelle'}</span>{r.subject} · {r.name}{r.total_questions ? ` · ${r.total_questions} soru` : ''}{r.total_videos ? ` · ${r.total_videos} video` : ''}</li>)}</ul>
             </div>}
+            <p className="admin-tool-hint wpi-adjust-hint">{adjusted ? 'Sayıları değiştirdin; kaydet bu değerlerle yapılır ve JSON da güncellendi.' : 'Kaydetmeden önce video ve soru sayılarını + / − ile değiştirebilirsin.'}</p>
             <div className="wpi-days">
               {planDays.map(day => <div key={day.date} className="wpi-day">
                 <h3>{dayName(preview.week_start, day.date)} <small>{formatTR(day.date)}</small></h3>
                 <ul>
-                  {day.videos.map(v => <li key={`v${v.index}`}><Video size={14} /><span><strong>{v.subject}</strong>{v.resource} · {v.count} video</span></li>)}
-                  {day.questions.map(q => <li key={`q${q.index}`}><BookOpen size={14} /><span><strong>{q.subject} · {q.target} soru</strong>{[q.source, q.topic].filter(Boolean).join(' · ') || 'Ders hedefi'}</span></li>)}
+                  {day.videos.map(v => <li key={`v${v.index}`}><Video size={14} /><span><strong>{v.subject}</strong>{v.resource}</span>
+                    <AmountStepper value={v.count} unit="video" label={`${dayName(preview.week_start, day.date)} ${v.subject} video`} min={VIDEO_COUNT_RANGE.min} max={VIDEO_COUNT_RANGE.max} disabled={busy} onStep={direction => adjust('video', v.index, direction)} /></li>)}
+                  {day.questions.map(q => <li key={`q${q.index}`}><BookOpen size={14} /><span><strong>{q.subject}</strong>{[q.source, q.topic].filter(Boolean).join(' · ') || 'Ders hedefi'}</span>
+                    <AmountStepper value={q.target} unit="soru" label={`${dayName(preview.week_start, day.date)} ${q.subject} soru`} min={QUESTION_TARGET_RANGE.min} max={QUESTION_TARGET_RANGE.max} disabled={busy} onStep={direction => adjust('question', q.index, direction)} /></li>)}
                 </ul>
               </div>)}
               {weekQuestions.length > 0 && <div className="wpi-day">
                 <h3>Haftalık hedefler</h3>
-                <ul>{weekQuestions.map(q => <li key={`w${q.index}`}><BookOpen size={14} /><span><strong>{q.subject} · {q.target} soru</strong>{[q.source, q.topic].filter(Boolean).join(' · ') || 'Haftalık hedef'}</span></li>)}</ul>
+                <ul>{weekQuestions.map(q => <li key={`w${q.index}`}><BookOpen size={14} /><span><strong>{q.subject}</strong>{[q.source, q.topic].filter(Boolean).join(' · ') || 'Haftalık hedef'}</span>
+                  <AmountStepper value={q.target} unit="soru" label={`Haftalık ${q.subject} soru`} min={QUESTION_TARGET_RANGE.min} max={QUESTION_TARGET_RANGE.max} disabled={busy} onStep={direction => adjust('question', q.index, direction)} /></li>)}</ul>
               </div>}
             </div>
             {preview.ok

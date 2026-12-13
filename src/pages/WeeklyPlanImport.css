@@ -73,3 +73,14 @@
 @media(max-width:1023px){.wpi-grid{grid-template-columns:1fr}.wpi-levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.wpi-controls{grid-template-columns:1fr}.wpi-sources li{flex-wrap:wrap}.wpi-body{padding:14px}}
 .wpi-page .admin-tool-toolbar button.is-primary,.wpi-page .admin-tool-toolbar button.is-primary:hover{background:#4269a8;border-color:#4269a8;color:#fff}
+.wpi-day li{flex-wrap:wrap}.wpi-day li>span:not(.wpi-stepper){flex:1 1 0}
+.wpi-day li .wpi-stepper,.wpi-stepper{display:inline-flex;flex-direction:row;align-items:center;overflow-wrap:normal;flex-shrink:0;flex-basis:auto;margin-left:22px;border:1px solid #dce5f0;border-radius:9px;background:#f8fafd;overflow:hidden}
+.wpi-stepper button{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;background:transparent;color:#4269a8;cursor:pointer}
+.wpi-stepper button:hover:not(:disabled){background:#e9f0fb}
+.wpi-stepper button:disabled{color:#b8c4d3;cursor:default}
+.wpi-stepper button:focus-visible{outline:2px solid #4269a8;outline-offset:-2px}
+.wpi-stepper output{min-width:62px;padding:0 4px;text-align:center;font-size:13px;font-weight:600;color:#24354a;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wpi-adjust-hint{margin:0 0 12px}
+@media(pointer:coarse){.wpi-stepper button{width:40px;height:40px}}
+.wpi-day li>.wpi-stepper{order:3}
+.wpi-day li::after{content:'';order:2;flex-basis:100%;height:0}

@@ -104,3 +104,28 @@ test('önceki haftadan öneriler ve prompt doldurma', () => {
   assert.doesNotMatch(prompt, /\{\{/)
   assert.match(prompt, /Seviye: i\+2/)
 })
+
+test('plan preview +/- steps videos by 1 and questions by multiples of 5 within import limits', async () => {
+  const { adjustPlanAmount, stepPlanAmount } = await import('../src/lib/weeklyPlanner.ts')
+  assert.equal(stepPlanAmount('video', 2, 1), 3)
+  assert.equal(stepPlanAmount('video', 1, -1), 1)
+  assert.equal(stepPlanAmount('video', 50, 1), 50)
+  assert.equal(stepPlanAmount('question', 20, 1), 25)
+  assert.equal(stepPlanAmount('question', 22, 1), 25)
+  assert.equal(stepPlanAmount('question', 22, -1), 20)
+  assert.equal(stepPlanAmount('question', 5, -1), 1)
+  assert.equal(stepPlanAmount('question', 1, 1), 5)
+  const plan = { format: 'examtracker.weekly-plan', version: 1, week_start: '2026-12-07',
+    videos: [{ date: '2026-12-07', subject: 'Tarih', count: 2 }, { date: '2026-12-08', subject: 'Coğrafya', count: 1 }],
+    questions: [{ date: '2026-12-07', subject: 'Tarih', target: 20, topic: 'Osmanlı' }] }
+  const more = adjustPlanAmount(plan, 'video', 0, 1)
+  assert.equal(more.videos[0].count, 3)
+  assert.equal(plan.videos[0].count, 2, 'original plan is not mutated')
+  assert.deepEqual(more.videos[1], plan.videos[1])
+  assert.deepEqual(more.questions, plan.questions)
+  const fewer = adjustPlanAmount(plan, 'question', 0, -1)
+  assert.equal(fewer.questions[0].target, 15)
+  assert.equal(fewer.questions[0].topic, 'Osmanlı')
+  assert.equal(adjustPlanAmount(plan, 'video', 1, -1), null, 'already at the minimum')
+  assert.equal(adjustPlanAmount(plan, 'video', 9, 1), null, 'missing row')
+})

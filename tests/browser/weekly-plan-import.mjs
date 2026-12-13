@@ -101,10 +101,28 @@ try {
   await page.getByRole('button', { name: 'Kontrol et' }).click()
   await page.getByRole('heading', { name: 'JSON’dan alınanlar' }).waitFor()
   assert.equal(rpcCalls.filter(c => c.name === 'import_weekly_plan').at(-1).body.p_dry_run, true)
+  // +/− in the preview changes amounts without closing it; the save uses the adjusted values.
+  const firstVideo = json.videos[0], firstQuestion = json.questions.find(q => (q.period || 'day') === 'day')
+  const videoGroup = page.getByRole('group', { name: new RegExp(`${firstVideo.subject} video$`) }).first()
+  await videoGroup.getByRole('button', { name: /artır$/ }).click()
+  await videoGroup.getByText(`${firstVideo.count + 1} video`, { exact: true }).waitFor()
+  const questionGroup = page.getByRole('group', { name: new RegExp(`${firstQuestion.subject} soru$`) }).first()
+  const before = Number((await questionGroup.locator('output').innerText()).split(' ')[0])
+  await questionGroup.getByRole('button', { name: /azalt$/ }).click()
+  await questionGroup.getByText(`${Math.max(1, Math.ceil(before / 5) * 5 - 5)} soru`, { exact: true }).waitFor()
+  await page.getByText('Sayıları değiştirdin; kaydet bu değerlerle yapılır ve JSON da güncellendi.').waitFor()
+  assert.ok(await page.getByRole('heading', { name: 'JSON’dan alınanlar' }).isVisible(), 'preview stays open after +/−')
+  const adjustedJson = JSON.parse(await page.locator('#wpi-json').inputValue())
+  assert.equal(adjustedJson.videos[0].count, firstVideo.count + 1)
+  await page.waitForTimeout(700) // quiet dry run refreshes warnings for the new amounts
+  assert.equal(rpcCalls.filter(c => c.name === 'import_weekly_plan').at(-1).body.p_dry_run, true)
   await page.getByRole('button', { name: 'Mevcut planın yanına ekle' }).click()
   await page.getByText(/Kaydedildi:/).waitFor()
   const applied = rpcCalls.filter(c => c.name === 'import_weekly_plan').at(-1).body
   assert.deepEqual([applied.p_dry_run, applied.p_mode, applied.p_origin, applied.p_user_id], [false, 'add', 'suggested', uid])
+  assert.equal(applied.p_payload.videos[0].count, firstVideo.count + 1, 'saved with the adjusted video count')
+  assert.deepEqual(applied.p_payload.questions, adjustedJson.questions, 'saved with the adjusted question targets')
+  console.log('PASS preview +/− adjusts counts and the save uses them')
   console.log('PASS admin suggests, previews and applies an i+2 week')
 
   await page.getByRole('tab', { name: 'Prompt' }).click()

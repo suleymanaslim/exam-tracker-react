@@ -457,3 +457,28 @@ YALNIZCA aşağıdaki biçimde, açıklama veya kod bloğu olmadan geçerli bir 
 export function fillPrompt(template: string, vars: Record<string, string | number>) {
   return template.replace(/\{\{([A-Z_]+)\}\}/g, (match, key: string) => key in vars ? String(vars[key]) : match)
 }
+
+/** Bounds enforced by import_weekly_plan (weekly_plan_import.sql). */
+export const VIDEO_COUNT_RANGE = { min: 1, max: 50 } as const
+export const QUESTION_TARGET_RANGE = { min: 1, max: 100_000 } as const
+const QUESTION_STEP = 5
+
+/** Next video count or question target for a +/− press; questions move to the next multiple of 5. */
+export function stepPlanAmount(kind: 'video' | 'question', value: number, direction: 1 | -1) {
+  if (kind === 'video') return Math.min(VIDEO_COUNT_RANGE.max, Math.max(VIDEO_COUNT_RANGE.min, Math.round(value) + direction))
+  const next = direction > 0 ? Math.floor(value / QUESTION_STEP) * QUESTION_STEP + QUESTION_STEP : Math.ceil(value / QUESTION_STEP) * QUESTION_STEP - QUESTION_STEP
+  return Math.min(QUESTION_TARGET_RANGE.max, Math.max(QUESTION_TARGET_RANGE.min, next))
+}
+
+/** Returns a copy of the plan with one row's amount changed, or null when the row is missing or already at its limit. */
+export function adjustPlanAmount(plan: WeeklyPlanJson, kind: 'video' | 'question', index: number, direction: 1 | -1): WeeklyPlanJson | null {
+  const rows = kind === 'video' ? plan.videos : plan.questions
+  const row = rows?.[index]
+  if (!row) return null
+  const current = kind === 'video' ? (row as PlanVideo).count : (row as PlanQuestion).target
+  if (typeof current !== 'number' || !Number.isFinite(current)) return null
+  const next = stepPlanAmount(kind, current, direction)
+  if (next === current) return null
+  const copy = rows!.map((value, i) => i === index ? { ...value, [kind === 'video' ? 'count' : 'target']: next } : value)
+  return kind === 'video' ? { ...plan, videos: copy as PlanVideo[] } : { ...plan, questions: copy as PlanQuestion[] }
+}

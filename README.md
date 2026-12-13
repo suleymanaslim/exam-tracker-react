@@ -75,7 +75,7 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 - Özet kartları (toplam kullanıcı, admin, sıralamada gizli) ve hızlı araçlar: **Haftalık Değerlendirme**, **Haftalık Plan Yükle**, **Aylık Plan**.
 - Kullanıcı listesinde ad/e-posta araması ve rol filtresi; **Hesaba Gir** (yeni sekmede impersonate), **Değerlendirme**, görünürlük ve şifre değiştirme.
 - Yeni kullanıcı oluşturma (admin oturumu kapanmaz).
-- **Haftalık Plan Yükle:** Kişi ve hafta seçilir; video planı ve soru hedefleri tek JSON ile eklenir (biçim: [`docs/weekly-plan.md`](docs/weekly-plan.md), örnek: [`docs/weekly-plan.example.json`](docs/weekly-plan.example.json)). “Kontrol et” her satırı gün gün gösterir; hata varsa hiçbir şey yazılmaz. **Otomatik öner**, son 28 günün ortalamasından i+1 / i+2 / i+3 (+%10/%20/%30) hafta kurar. **Prompt** sekmesi kişinin bağlamıyla kopyalanabilir.
+- **Haftalık Plan Yükle:** Kişi ve hafta seçilir; video planı ve soru hedefleri tek JSON ile eklenir (biçim: [`docs/weekly-plan.md`](docs/weekly-plan.md), örnek: [`docs/weekly-plan.example.json`](docs/weekly-plan.example.json)). “Kontrol et” her satırı gün gün gösterir; video sayısı ve soru hedefi önizlemede **+ / −** ile değiştirilebilir (JSON da güncellenir, kayıt bu değerlerle yapılır). Hata varsa hiçbir şey yazılmaz. **Otomatik öner**, son 28 günün ortalamasından i+1 / i+2 / i+3 (+%10/%20/%30) hafta kurar. **Prompt** sekmesi kişinin bağlamıyla kopyalanabilir.
 - **Haftalık Değerlendirme:** Kişinin haftası gün gün (oturumlar, video/soru hedefleri, devredenler), her güne otomatik kaydedilen koç yorumu (yalnızca adminler görür), ders özeti ve kurallara dayalı öneriler. **Prompt + JSON’u kopyala** ile hafta Claude’a hazırlanır; yanıttaki plan JSON’u Plan Yükle’ye aktarılır.
 
 ---
