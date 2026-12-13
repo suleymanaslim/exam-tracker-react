@@ -227,7 +227,8 @@ try {
   await page.setViewportSize({ width: 540, height: 1100 })
   await page.locator('.question-day-nav [data-question-drop-date="2026-10-23"]').click()
   const grip = goalCard(copy.id).locator('.question-drag-handle')
-  await grip.scrollIntoViewIfNeeded()
+  // Weekly targets sit above the board, so center the handle: it must not be under the fixed bottom menu.
+  await grip.evaluate(element => element.scrollIntoView({ block: 'center' }))
   const touchStart = await grip.boundingBox(), touchEnd = await page.locator('.question-day-nav [data-question-drop-date="2026-10-24"]').boundingBox()
   const cdp = await context.newCDPSession(page)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: touchStart.x + 10, y: touchStart.y + 10 }] })

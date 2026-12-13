@@ -129,3 +129,16 @@ test('plan preview +/- steps videos by 1 and questions by multiples of 5 within 
   assert.equal(adjustPlanAmount(plan, 'video', 1, -1), null, 'already at the minimum')
   assert.equal(adjustPlanAmount(plan, 'video', 9, 1), null, 'missing row')
 })
+
+test('preview rows can be removed and added before saving', async () => {
+  const { removePlanRow, addPlanRow } = await import('../src/lib/weeklyPlanner.ts')
+  const plan = { format: 'examtracker.weekly-plan', version: 1, week_start: '2026-12-07', videos: [{ date: '2026-12-07', subject: 'Tarih', count: 2 }], questions: [{ period: 'week', date: '2026-12-07', subject: 'Tarih', target: 40 }, { period: 'day', date: '2026-12-08', subject: 'Coğrafya', target: 20 }] }
+  const removed = removePlanRow(plan, 'question', 0)
+  assert.deepEqual(removed.questions.map(q => q.subject), ['Coğrafya'])
+  assert.equal(plan.questions.length, 2)
+  assert.equal(removePlanRow(plan, 'video', 5), null)
+  assert.deepEqual(removePlanRow(plan, 'video', 0).videos, [])
+  const added = addPlanRow(plan, { kind: 'question', value: { period: 'day', date: '2026-12-09', subject: 'Tarih', target: 0 } })
+  assert.equal(added.questions.at(-1).target, 1)
+  assert.equal(addPlanRow(plan, { kind: 'video', value: { date: '2026-12-09', subject: 'Tarih', resource: 'X', count: 99 } }).videos.at(-1).count, 50)
+})

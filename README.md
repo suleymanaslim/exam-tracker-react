@@ -55,6 +55,7 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 
 ### Soru planı
 - Günlük ve haftalık soru hedefleri; hedefe **konu/not** yazılabilir, önceki notlar ders bazında önerilir.
+- **Haftalık soru hedefleri** (bir güne bağlı olmayan, tüm haftayı kapsayan hedefler) **Planım** sekmesinin en üstünde ayrı kartlarda görünür; Çalışma alanında “Soru görevleri” listesinde “· Haftalık” etiketiyle çıkar. `/questions?week=YYYY-MM-DD` ile istenen hafta açılır.
 - Hızlı hedef seçenekleri (10, 15, 20, 30, 45), **Önceki haftayı kopyala** (hedef ve notlar kopyalanır, çözümler kopyalanmaz).
 - Hedefler sürüklenerek veya klavyeyle başka güne taşınır; “Kopyala” ile başka güne yeni hedef eklenir.
 - Çözüm kaydı oluşan hedefin konusu geçmişi korumak için değiştirilemez. Önceki haftalardan kalan hedefler ayrı grupta tutulur.
@@ -76,7 +77,7 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 - Özet kartları (toplam kullanıcı, admin, sıralamada gizli) ve hızlı araçlar: **Haftalık Değerlendirme**, **Haftalık Plan Yükle**, **Aylık Plan**.
 - Kullanıcı listesinde ad/e-posta araması ve rol filtresi; **Hesaba Gir** (yeni sekmede impersonate), **Değerlendirme**, görünürlük ve şifre değiştirme.
 - Yeni kullanıcı oluşturma (admin oturumu kapanmaz).
-- **Haftalık Plan Yükle:** Kişi ve hafta seçilir; video planı ve soru hedefleri tek JSON ile eklenir (biçim: [`docs/weekly-plan.md`](docs/weekly-plan.md), örnek: [`docs/weekly-plan.example.json`](docs/weekly-plan.example.json)). “Kontrol et” her satırı gün gün gösterir; video sayısı ve soru hedefi önizlemede **+ / −** ile değiştirilebilir (JSON da güncellenir, kayıt bu değerlerle yapılır). Hata varsa hiçbir şey yazılmaz. **Otomatik öner**, son 28 günün ortalamasından i+1 / i+2 / i+3 (+%10/%20/%30) hafta kurar. **Prompt** sekmesi kişinin bağlamıyla kopyalanabilir.
+- **Haftalık Plan Yükle:** Kişi ve hafta seçilir; video planı ve soru hedefleri tek JSON ile eklenir (biçim: [`docs/weekly-plan.md`](docs/weekly-plan.md), örnek: [`docs/weekly-plan.example.json`](docs/weekly-plan.example.json)). “Kontrol et” her satırı gün gün gösterir; video sayısı ve soru hedefi önizlemede **+ / −** ile değiştirilebilir, satır **çöp kutusuyla** kaldırılır, her güne ve haftalık hedeflere **Ekle** ile yeni satır eklenir (JSON da güncellenir, kayıt bu hâliyle yapılır). Kayıttan sonra **Soru planında gör** o haftayı açar (başka kişi için yeni sekmede, o kişinin hesabıyla). Hata varsa hiçbir şey yazılmaz. **Otomatik öner**, son 28 günün ortalamasından i+1 / i+2 / i+3 (+%10/%20/%30) hafta kurar. **Prompt** sekmesi kişinin bağlamıyla kopyalanabilir.
 - **Haftalık Değerlendirme:** Kişinin haftası gün gün (oturumlar, video/soru hedefleri, devredenler), her güne otomatik kaydedilen koç yorumu (yalnızca adminler görür), ders özeti ve kurallara dayalı öneriler. **Prompt + JSON’u kopyala** ile hafta Claude’a hazırlanır; yanıttaki plan JSON’u Plan Yükle’ye aktarılır.
 
 ---

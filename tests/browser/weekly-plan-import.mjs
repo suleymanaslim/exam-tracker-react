@@ -110,18 +110,33 @@ try {
   const before = Number((await questionGroup.locator('output').innerText()).split(' ')[0])
   await questionGroup.getByRole('button', { name: /azalt$/ }).click()
   await questionGroup.getByText(`${Math.max(1, Math.ceil(before / 5) * 5 - 5)} soru`, { exact: true }).waitFor()
-  await page.getByText('Sayıları değiştirdin; kaydet bu değerlerle yapılır ve JSON da güncellendi.').waitFor()
+  await page.getByText('Planı değiştirdin; kaydet bu hâliyle yapılır ve JSON da güncellendi.').waitFor()
   assert.ok(await page.getByRole('heading', { name: 'JSON’dan alınanlar' }).isVisible(), 'preview stays open after +/−')
   const adjustedJson = JSON.parse(await page.locator('#wpi-json').inputValue())
   assert.equal(adjustedJson.videos[0].count, firstVideo.count + 1)
   await page.waitForTimeout(700) // quiet dry run refreshes warnings for the new amounts
   assert.equal(rpcCalls.filter(c => c.name === 'import_weekly_plan').at(-1).body.p_dry_run, true)
+  // A row can be removed (a target no longer has to stay at 1) and a new weekly target added before saving.
+  const questionCount = adjustedJson.questions.length
+  await page.getByRole('button', { name: /soru hedefini kaldır$/ }).first().click()
+  await page.waitForFunction(count => JSON.parse(document.querySelector('#wpi-json').value).questions.length === count, questionCount - 1)
+  await page.getByRole('button', { name: 'Haftalık hedef ekle' }).click()
+  await page.locator('#wpi-add-amount').fill('30')
+  await page.locator('#wpi-add-topic').fill('Paragraf')
+  await page.locator('.swal2-confirm').click()
+  await page.waitForFunction(count => JSON.parse(document.querySelector('#wpi-json').value).questions.length === count, questionCount)
+  const editedJson = JSON.parse(await page.locator('#wpi-json').inputValue())
+  assert.deepEqual({ ...editedJson.questions.at(-1), subject: undefined, exam: undefined }, { date: '2026-12-07', period: 'week', target: 30, topic: 'Paragraf', subject: undefined, exam: undefined })
+  await page.locator('.wpi-day.is-week li').filter({ hasText: 'Paragraf' }).waitFor()
+  assert.equal(await page.locator('.wpi-day').count(), 8, 'all seven days plus the weekly targets can take new rows')
+  console.log('PASS preview rows can be removed and a weekly target added')
   await page.getByRole('button', { name: 'Mevcut planın yanına ekle' }).click()
   await page.getByText(/Kaydedildi:/).waitFor()
   const applied = rpcCalls.filter(c => c.name === 'import_weekly_plan').at(-1).body
   assert.deepEqual([applied.p_dry_run, applied.p_mode, applied.p_origin, applied.p_user_id], [false, 'add', 'suggested', uid])
   assert.equal(applied.p_payload.videos[0].count, firstVideo.count + 1, 'saved with the adjusted video count')
-  assert.deepEqual(applied.p_payload.questions, adjustedJson.questions, 'saved with the adjusted question targets')
+  assert.deepEqual(applied.p_payload.questions, editedJson.questions, 'saved with the edited question rows')
+  await page.getByRole('button', { name: 'Soru planında gör →' }).waitFor()
   console.log('PASS preview +/− adjusts counts and the save uses them')
   console.log('PASS admin suggests, previews and applies an i+2 week')
 
@@ -137,6 +152,7 @@ try {
     await page.getByRole('button', { name: 'Kontrol et' }).click()
     await page.getByRole('heading', { name: 'JSON’dan alınanlar' }).waitFor()
     await page.screenshot({ path: `${shots}/weekly-import-preview.png`, fullPage: true })
+    await page.locator('.wpi-days').screenshot({ path: `${shots}/weekly-import-days.png` })
   }
   console.log('PASS stored prompt is filled with context and example JSON loads')
 

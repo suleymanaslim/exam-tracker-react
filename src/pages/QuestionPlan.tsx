@@ -1,6 +1,6 @@
 import './QuestionPlan.css'
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { BookOpenCheck, Check, ChevronLeft, ChevronRight, Plus, RefreshCw, Play, Pencil, Trash2, Copy } from 'lucide-react'
 import Swal from 'sweetalert2'
 import { supabase, getCurrentUser } from '../lib/supabase'
@@ -38,7 +38,12 @@ export default function QuestionPlan() {
   const [transferError, setTransferError] = useState('')
   const [search, setSearch] = useState('')
   const [today] = useState(() => localDayKey(new Date()))
-  const [week, setWeek] = useState(() => localDayKey(mondayOf(new Date())))
+  const [searchParams] = useSearchParams()
+  // ?week=YYYY-MM-DD opens that week (e.g. right after a weekly plan is saved for next week).
+  const [week, setWeek] = useState(() => {
+    const requested = searchParams.get('week')
+    return localDayKey(mondayOf(requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? new Date(`${requested}T00:00:00`) : new Date()))
+  })
   const [selectedDay, setSelectedDay] = useState(() => (new Date().getDay() + 6) % 7)
   const [copyScope, setCopyScope] = useState<{ userId: string; week: string } | null>(null)
   const days = useMemo(() => questionWeekDays(week), [week])
@@ -261,10 +266,7 @@ export default function QuestionPlan() {
     <div className="question-toolbar"><div className="question-tabs" role="group" aria-label="Soru planı görünümü"><button aria-pressed={tab === 'plans'} onClick={() => setTab('plans')}>Planım <span>{weekPlans.length}</span></button><button aria-pressed={tab === 'videos'} onClick={() => setTab('videos')}>Videodan ekle <span>{weekLessons.length}</span></button><button aria-pressed={tab === 'planner'} onClick={() => setTab('planner')}>Haftayı planla</button><button aria-pressed={tab === 'logs'} onClick={() => setTab('logs')}>Kayıtlar <span>{weekLogs.length}</span></button></div><input type="search" aria-label="Ders veya konu ara" placeholder="Ders veya konu ara…" value={search} onChange={event => setSearch(event.target.value)} /></div>
     {error && <div className="question-error" role="alert"><span>{error}</span><button onClick={() => userId && void load(userId)}><RefreshCw size={16} /> Tekrar dene</button></div>}
     {loading ? <div className="question-empty">Yükleniyor…</div> : !error && (tab === 'planner' && userId ? <QuestionWeekPlanner key={`${userId}:${week}`} userId={userId} week={week} plans={plans} subjects={subjects} onSaved={() => void afterSave()} /> : tab === 'plans' ? <div className="question-plan-layout">
-      {copiedPlan && <div className="question-copy-selection" role="status"><div><strong>{copiedPlan.note || copiedPlan.subjects?.name || 'Soru hedefi'} · {copiedPlan.target_questions} soru</strong><span>{transferring ? 'Yapıştırılıyor…' : 'Kopyalamak için bir güne tıkla. Asıl hedef yerinde kalır.'}</span></div><button type="button" disabled={transferring} onClick={() => { setCopiedPlan(null); setTransferError('') }}>Vazgeç</button></div>}
-      {transferError && <p className="question-panel-error" role="alert">{transferError}</p>}
-      <QuestionWeekBoard clipboardId={copiedPlan?.id || null} busy={transferring} onCopy={plan => { setCopiedPlan(plan); setTransferError('') }} onPaste={date => copiedPlan && void transferTarget(copiedPlan, date, 'copy')} onMove={(plan, date) => transferTarget(plan, date, 'move')} week={week} today={today} selectedDate={selectedDate} plans={visiblePlans} onSelectDate={date => setSelectedDay(days.findIndex(day => day.date === date))} onAdd={date => void saveTarget(undefined, undefined, date)} onEdit={plan => void saveTarget(lessons.find(lesson => lesson.id === plan.video_plan_item_id), plan)} onSolved={plan => void addSolved(plan)} onRemove={plan => void remove(plan.id, 'plan')} />
-      {visiblePlans.some(plan => plan.period === 'week') && <section className="question-weekly-targets"><header><h2>Genel haftalık hedefler</h2><p>Genel hedefler dersin tüm çözümlerini, konu belirtilen hedefler yalnızca kendi çözümlerini kapsar.</p></header><div className="question-cards">
+      {visiblePlans.some(plan => plan.period === 'week') && <section className="question-weekly-targets"><header><h2>Haftalık soru hedefleri <span>{visiblePlans.filter(plan => plan.period === 'week').length}</span></h2><p>Genel hedefler dersin tüm çözümlerini, konu belirtilen hedefler yalnızca kendi çözümlerini kapsar.</p></header><div className="question-cards">
       {visiblePlans.filter(plan => plan.period === 'week').map(plan => {
         const done = plan.target_questions != null && plan.solved_questions >= plan.target_questions
         return <article className={`question-card ${done ? 'is-done' : ''}`} key={plan.id}>
@@ -276,6 +278,9 @@ export default function QuestionPlan() {
         </article>
       })}
     </div></section>}
+      {copiedPlan && <div className="question-copy-selection" role="status"><div><strong>{copiedPlan.note || copiedPlan.subjects?.name || 'Soru hedefi'} · {copiedPlan.target_questions} soru</strong><span>{transferring ? 'Yapıştırılıyor…' : 'Kopyalamak için bir güne tıkla. Asıl hedef yerinde kalır.'}</span></div><button type="button" disabled={transferring} onClick={() => { setCopiedPlan(null); setTransferError('') }}>Vazgeç</button></div>}
+      {transferError && <p className="question-panel-error" role="alert">{transferError}</p>}
+      <QuestionWeekBoard clipboardId={copiedPlan?.id || null} busy={transferring} onCopy={plan => { setCopiedPlan(plan); setTransferError('') }} onPaste={date => copiedPlan && void transferTarget(copiedPlan, date, 'copy')} onMove={(plan, date) => transferTarget(plan, date, 'move')} week={week} today={today} selectedDate={selectedDate} plans={visiblePlans} onSelectDate={date => setSelectedDay(days.findIndex(day => day.date === date))} onAdd={date => void saveTarget(undefined, undefined, date)} onEdit={plan => void saveTarget(lessons.find(lesson => lesson.id === plan.video_plan_item_id), plan)} onSolved={plan => void addSolved(plan)} onRemove={plan => void remove(plan.id, 'plan')} />
     </div> : tab === 'videos' ? <div className="question-lessons">
       <nav className="question-day-nav" aria-label="Video görevinin günü">{days.map((day, index) => <button type="button" key={day.date} aria-pressed={index === selectedDay} onClick={() => setSelectedDay(index)}><span>{day.short}</span><strong>{day.day}</strong><small>{weekLessons.filter(lesson => lesson.date === day.date).length} görev</small></button>)}</nav>
       <p className="question-video-hint">{days[selectedDay].label}: bir videoya tıkla, aynı güne soru hedefi ekle.</p>

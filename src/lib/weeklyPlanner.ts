@@ -482,3 +482,21 @@ export function adjustPlanAmount(plan: WeeklyPlanJson, kind: 'video' | 'question
   const copy = rows!.map((value, i) => i === index ? { ...value, [kind === 'video' ? 'count' : 'target']: next } : value)
   return kind === 'video' ? { ...plan, videos: copy as PlanVideo[] } : { ...plan, questions: copy as PlanQuestion[] }
 }
+
+/** Returns a copy of the plan without one video or question row, or null when the row is missing. */
+export function removePlanRow(plan: WeeklyPlanJson, kind: 'video' | 'question', index: number): WeeklyPlanJson | null {
+  const rows = kind === 'video' ? plan.videos : plan.questions
+  if (!rows?.[index]) return null
+  const copy = rows.filter((_, i) => i !== index)
+  return kind === 'video' ? { ...plan, videos: copy as PlanVideo[] } : { ...plan, questions: copy as PlanQuestion[] }
+}
+
+/** Returns a copy of the plan with one more row; amounts are kept inside the limits the import accepts. */
+export function addPlanRow(plan: WeeklyPlanJson, row: { kind: 'video'; value: PlanVideo } | { kind: 'question'; value: PlanQuestion }): WeeklyPlanJson {
+  if (row.kind === 'video') {
+    const count = Math.min(VIDEO_COUNT_RANGE.max, Math.max(VIDEO_COUNT_RANGE.min, Math.round(row.value.count)))
+    return { ...plan, videos: [...(plan.videos || []), { ...row.value, count }] }
+  }
+  const target = Math.min(QUESTION_TARGET_RANGE.max, Math.max(QUESTION_TARGET_RANGE.min, Math.round(row.value.target)))
+  return { ...plan, questions: [...(plan.questions || []), { ...row.value, target }] }
+}

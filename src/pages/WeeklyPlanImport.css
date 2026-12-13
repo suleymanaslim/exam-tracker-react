@@ -84,3 +84,19 @@
 @media(pointer:coarse){.wpi-stepper button{width:40px;height:40px}}
 .wpi-day li>.wpi-stepper{order:3}
 .wpi-day li::after{content:'';order:2;flex-basis:100%;height:0}
+.wpi-day li>.wpi-remove{order:4;display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin-left:4px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a0525b;cursor:pointer}
+.wpi-day li>.wpi-remove:hover:not(:disabled){background:#fff1f2;border-color:#f2d3d6}
+.wpi-day li>.wpi-remove:disabled{opacity:.4;cursor:default}
+.wpi-day li>.wpi-remove:focus-visible,.wpi-add:focus-visible,.wpi-open-questions:focus-visible{outline:2px solid #4269a8;outline-offset:2px}
+.wpi-day li.wpi-day-empty{color:#8b99aa;font-size:12px}
+.wpi-day li.wpi-day-empty::after{display:none}
+.wpi-add{display:inline-flex;align-items:center;gap:5px;min-height:34px;margin-top:8px;padding:6px 10px;border:1px dashed #c4d3e7;border-radius:8px;background:transparent;color:#4269a8;font-size:13px;cursor:pointer}
+.wpi-add:hover:not(:disabled){background:#f2f6fc}
+.wpi-add:disabled{opacity:.5;cursor:default}
+.wpi-day.is-week{border-color:#c9d8ee;background:#f7faff}
+.wpi-open-questions{margin-left:10px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.wpi-add-form{display:flex;flex-direction:column;gap:12px;text-align:left}
+.wpi-add-form label{display:flex;flex-direction:column;gap:5px;color:#52667e;font-size:14px}
+.wpi-add-form label[hidden]{display:none}
+.wpi-add-form select,.wpi-add-form input{min-height:40px;padding:7px 9px;border:1px solid #dce5f0;border-radius:8px;background:#fff;color:#24354a;font:inherit;font-size:15px}
+@media(pointer:coarse){.wpi-day li>.wpi-remove{width:40px;height:40px}}

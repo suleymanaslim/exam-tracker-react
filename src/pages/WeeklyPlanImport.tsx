@@ -3,17 +3,17 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import {
   AlertTriangle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCopy, FileJson, History, Info,
-  ListChecks, Minus, Plus, RotateCcw, Save, Sparkles, UploadCloud, Video, Wand2,
+  ListChecks, Minus, Plus, RotateCcw, Save, Sparkles, Trash2, UploadCloud, Video, Wand2,
 } from 'lucide-react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
 import { localDayKey, mondayOf } from '../lib/statsPeriod'
 import { profileNameLabel } from '../lib/profileName'
 import {
-  DEFAULT_PLANNER_PROMPT, PLAN_SCHEMA_EXAMPLE, QUESTION_TARGET_RANGE, VIDEO_COUNT_RANGE, addDays, adjustPlanAmount, buildSuggestedPlan, dayName, fillPrompt, levelOptions, minutesLabel,
-  parseWeeklyPlan, promptContext, remainingBySubject, weeklyInsights,
+  DEFAULT_PLANNER_PROMPT, PLAN_SCHEMA_EXAMPLE, QUESTION_TARGET_RANGE, VIDEO_COUNT_RANGE, addDays, addPlanRow, adjustPlanAmount, buildSuggestedPlan, dayName, fillPrompt, levelOptions, minutesLabel,
+  parseWeeklyPlan, promptContext, remainingBySubject, removePlanRow, weeklyInsights,
 } from '../lib/weeklyPlanner'
-import type { Insight, PlanLevel, PlannerContext } from '../lib/weeklyPlanner'
+import type { Insight, PlanLevel, PlannerContext, WeeklyPlanJson } from '../lib/weeklyPlanner'
 import {
   readImportHistory, readPlannerContext, readPlannerPrompt, runImport, savePlannerPrompt, updateQuestionSource, weeklyPlanError,
 } from '../lib/weeklyPlanData'
@@ -36,6 +36,59 @@ function AmountStepper({ value, unit, label, min, max, disabled, onStep }: Stepp
     <output>{value} {unit}</output>
     <button type="button" aria-label={`${label}: artır`} disabled={disabled || value >= max} onClick={() => onStep(1)}><Plus size={14} aria-hidden="true" /></button>
   </span>
+}
+
+const escapeHTML = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!))
+type NewRow = { kind: 'video'; value: { date: string; subject: string; exam?: string; resource: string; count: number } } | { kind: 'question'; value: { date: string; period: 'day' | 'week'; subject: string; exam?: string; target: number; topic?: string } }
+
+/** Asks what to add to one day (or to the week's general targets) of the preview. */
+async function askNewRow(ctx: PlannerContext, date: string, period: 'day' | 'week', title: string): Promise<NewRow | null> {
+  const subjects = [...ctx.subjects].sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+  if (!subjects.length) { await Swal.fire('Ders yok', 'Bu kişinin henüz dersi yok.', 'info'); return null }
+  const subjectOptions = subjects.map(subject => `<option value="${subject.id}">${escapeHTML(subject.name)}${subject.exam ? ` · ${escapeHTML(subject.exam)}` : ''}</option>`).join('')
+  const result = await Swal.fire({
+    title, confirmButtonText: 'Ekle', cancelButtonText: 'Vazgeç', showCancelButton: true, confirmButtonColor: '#4269a8', focusConfirm: false,
+    html: `<div class="wpi-add-form">
+      ${period === 'day' ? '<label>Tür<select id="wpi-add-kind"><option value="question">Soru hedefi</option><option value="video">Video</option></select></label>' : ''}
+      <label>Ders<select id="wpi-add-subject">${subjectOptions}</select></label>
+      <label id="wpi-add-resource-row" hidden>Video kaynağı<select id="wpi-add-resource"></select></label>
+      <label><span id="wpi-add-amount-label">Soru sayısı</span><input id="wpi-add-amount" type="number" min="1" inputmode="numeric" value="20"></label>
+      <label id="wpi-add-topic-row">Konu (isteğe bağlı)<input id="wpi-add-topic" type="text" maxlength="200"></label>
+    </div>`,
+    didOpen: popup => {
+      const kind = popup.querySelector<HTMLSelectElement>('#wpi-add-kind'), subject = popup.querySelector<HTMLSelectElement>('#wpi-add-subject')!
+      const resource = popup.querySelector<HTMLSelectElement>('#wpi-add-resource')!, amount = popup.querySelector<HTMLInputElement>('#wpi-add-amount')!
+      const sync = () => {
+        const video = kind?.value === 'video'
+        popup.querySelector<HTMLElement>('#wpi-add-resource-row')!.hidden = !video
+        popup.querySelector<HTMLElement>('#wpi-add-topic-row')!.hidden = video
+        popup.querySelector<HTMLElement>('#wpi-add-amount-label')!.textContent = video ? 'Video sayısı' : 'Soru sayısı'
+        if (video) {
+          const options = ctx.video_resources.filter(row => row.subject_id === subject.value)
+          resource.innerHTML = options.length ? options.map(row => `<option>${escapeHTML(row.name)}</option>`).join('') : '<option value="">Bu derste video kaynağı yok</option>'
+        }
+      }
+      kind?.addEventListener('change', () => { amount.value = kind.value === 'video' ? '1' : '20'; sync() })
+      subject.addEventListener('change', sync); sync()
+    },
+    preConfirm: () => {
+      const popup = Swal.getPopup()!
+      const video = popup.querySelector<HTMLSelectElement>('#wpi-add-kind')?.value === 'video'
+      const subject = subjects.find(row => row.id === popup.querySelector<HTMLSelectElement>('#wpi-add-subject')!.value)
+      const amount = Math.round(Number(popup.querySelector<HTMLInputElement>('#wpi-add-amount')!.value))
+      if (!subject) { Swal.showValidationMessage('Bir ders seç.'); return false }
+      if (!Number.isFinite(amount) || amount < 1) { Swal.showValidationMessage('Sayı en az 1 olmalı.'); return false }
+      const exam = subject.exam || undefined
+      if (video) {
+        const resource = popup.querySelector<HTMLSelectElement>('#wpi-add-resource')!.value
+        if (!resource) { Swal.showValidationMessage('Bu derste video kaynağı yok; önce Video planında kaynak ekle.'); return false }
+        return { kind: 'video', value: { date, subject: subject.name, exam, resource, count: Math.min(VIDEO_COUNT_RANGE.max, amount) } } satisfies NewRow
+      }
+      const topic = popup.querySelector<HTMLInputElement>('#wpi-add-topic')!.value.trim()
+      return { kind: 'question', value: { date, period, subject: subject.name, exam, target: Math.min(QUESTION_TARGET_RANGE.max, amount), ...(topic ? { topic } : {}) } } satisfies NewRow
+    },
+  })
+  return result.isConfirmed ? result.value as NewRow : null
 }
 
 const toneIcon = (tone: Insight['tone']) => tone === 'warn' ? <AlertTriangle size={15} /> : tone === 'good' ? <CheckCircle2 size={15} /> : <Info size={15} />
@@ -70,6 +123,7 @@ export default function WeeklyPlanImport() {
   const [promptSaved, setPromptSaved] = useState(DEFAULT_PLANNER_PROMPT)
   const [history, setHistory] = useState<ImportHistoryRow[]>([])
   const [adjusted, setAdjusted] = useState(false)
+  const [savedWeek, setSavedWeek] = useState<{ userId: string; week: string } | null>(null)
   const recheckTimer = useRef(0)
   useEffect(() => () => window.clearTimeout(recheckTimer.current), [])
 
@@ -150,6 +204,27 @@ export default function WeeklyPlanImport() {
     }, 500)
   }
 
+  // Removing or adding a row changes the row numbers, so the preview is checked again on the server.
+  const replan = async (next: WeeklyPlanJson) => {
+    if (!userId) return
+    window.clearTimeout(recheckTimer.current)
+    const nextDraft = JSON.stringify(next, null, 2), key = `${userId}|${nextDraft}`
+    setDraft(nextDraft); setAdjusted(true); setMessage(null); setBusy(true)
+    try { const fresh = await runImport(userId, next, 'add', origin, true); setChecked({ key, summary: fresh }) }
+    catch (error) { setMessage({ tone: 'error', text: weeklyPlanError(error) }) }
+    finally { setBusy(false) }
+  }
+  const removeRow = (kind: 'video' | 'question', index: number) => {
+    if (!parsed.plan || busy) return
+    const next = removePlanRow(parsed.plan, kind, index)
+    if (next) void replan(next)
+  }
+  const addRow = async (date: string, period: 'day' | 'week', title: string) => {
+    if (!parsed.plan || !ctx || busy) return
+    const row = await askNewRow(ctx, date, period, title)
+    if (row) void replan(addPlanRow(parsed.plan, row))
+  }
+
   const apply = async (mode: 'add' | 'replace') => {
     if (!parsed.plan || !userId || !preview?.ok) return
     if (mode === 'replace') {
@@ -166,10 +241,18 @@ export default function WeeklyPlanImport() {
       if (!result.ok) { setPreview(result); setMessage({ tone: 'error', text: 'Plan doğrulanamadı; hiçbir şey kaydedilmedi.' }); return }
       const a = result.applied
       setMessage({ tone: 'ok', text: `Kaydedildi: ${result.totals.videos} video, ${result.totals.questions} soru hedefi.${a?.created_resources ? ` ${a.created_resources} yeni kaynak.` : ''}${mode === 'replace' ? ` ${a?.removed_videos ?? 0} video kaldırıldı, ${a?.archived_questions ?? 0} soru hedefi arşivlendi.` : ''}` })
+      setSavedWeek({ userId, week: parsed.plan.week_start })
       setPreview(null); setDraft(''); setAutoNotes([]); setAdjusted(false)
       await load()
     } catch (error) { setMessage({ tone: 'error', text: weeklyPlanError(error) }) }
     finally { setBusy(false) }
+  }
+
+  // Weekly question targets live in Soru planı → Planım, at the top; open the saved week for the planned person.
+  const openQuestions = ({ userId: owner, week }: { userId: string; week: string }) => {
+    // Another person's plan opens in a new tab as that person, the same way the admin panel switches accounts.
+    if (owner === (impersonatedUserId || adminId)) navigate(`/questions?week=${week}`)
+    else window.open(`/questions?week=${week}&impersonate=${owner}`, '_blank')
   }
 
   const copyPrompt = async () => {
@@ -207,7 +290,7 @@ export default function WeeklyPlanImport() {
       date,
       videos: preview.videos.filter(v => v.date === date),
       questions: preview.questions.filter(q => q.date === date && q.period === 'day'),
-    })).filter(d => d.videos.length || d.questions.length)
+    }))
   }, [preview, weekDays])
   const weekQuestions = preview?.questions.filter(q => q.period === 'week') || []
 
@@ -236,7 +319,8 @@ export default function WeeklyPlanImport() {
       </section>
 
       {problem && <p className="admin-tool-message is-error" role="alert">{problem}</p>}
-      {message && <p className={`admin-tool-message ${message.tone === 'ok' ? 'is-ok' : 'is-error'}`} role="status">{message.text}</p>}
+      {message && <p className={`admin-tool-message ${message.tone === 'ok' ? 'is-ok' : 'is-error'}`} role="status">{message.text}
+        {message.tone === 'ok' && savedWeek?.userId === userId && <button type="button" className="wpi-open-questions" onClick={() => openQuestions(savedWeek)}>Soru planında gör →</button>}</p>}
       {loading && !ctx && <p className="admin-tool-hint" role="status">Bağlam hazırlanıyor…</p>}
 
       {ctx && <>
@@ -355,22 +439,29 @@ export default function WeeklyPlanImport() {
               <h3>Kaynaklar</h3>
               <ul>{preview.resources.map((r, i) => <li key={i}><span className={`wpi-badge is-${r.action}`}>{r.action === 'create' ? 'yeni' : 'güncelle'}</span>{r.subject} · {r.name}{r.total_questions ? ` · ${r.total_questions} soru` : ''}{r.total_videos ? ` · ${r.total_videos} video` : ''}</li>)}</ul>
             </div>}
-            <p className="admin-tool-hint wpi-adjust-hint">{adjusted ? 'Sayıları değiştirdin; kaydet bu değerlerle yapılır ve JSON da güncellendi.' : 'Kaydetmeden önce video ve soru sayılarını + / − ile değiştirebilirsin.'}</p>
+            <p className="admin-tool-hint wpi-adjust-hint">{adjusted ? 'Planı değiştirdin; kaydet bu hâliyle yapılır ve JSON da güncellendi.' : 'Kaydetmeden önce sayıları + / − ile değiştirebilir, çöp kutusuyla satır kaldırabilir, Ekle ile yeni satır ekleyebilirsin.'}</p>
             <div className="wpi-days">
               {planDays.map(day => <div key={day.date} className="wpi-day">
                 <h3>{dayName(preview.week_start, day.date)} <small>{formatTR(day.date)}</small></h3>
                 <ul>
                   {day.videos.map(v => <li key={`v${v.index}`}><Video size={14} /><span><strong>{v.subject}</strong>{v.resource}</span>
-                    <AmountStepper value={v.count} unit="video" label={`${dayName(preview.week_start, day.date)} ${v.subject} video`} min={VIDEO_COUNT_RANGE.min} max={VIDEO_COUNT_RANGE.max} disabled={busy} onStep={direction => adjust('video', v.index, direction)} /></li>)}
+                    <AmountStepper value={v.count} unit="video" label={`${dayName(preview.week_start, day.date)} ${v.subject} video`} min={VIDEO_COUNT_RANGE.min} max={VIDEO_COUNT_RANGE.max} disabled={busy} onStep={direction => adjust('video', v.index, direction)} />
+                    <button type="button" className="wpi-remove" disabled={busy} aria-label={`${dayName(preview.week_start, day.date)} ${v.subject} videosunu kaldır`} title="Kaldır" onClick={() => removeRow('video', v.index)}><Trash2 size={14} /></button></li>)}
                   {day.questions.map(q => <li key={`q${q.index}`}><BookOpen size={14} /><span><strong>{q.subject}</strong>{[q.source, q.topic].filter(Boolean).join(' · ') || 'Ders hedefi'}</span>
-                    <AmountStepper value={q.target} unit="soru" label={`${dayName(preview.week_start, day.date)} ${q.subject} soru`} min={QUESTION_TARGET_RANGE.min} max={QUESTION_TARGET_RANGE.max} disabled={busy} onStep={direction => adjust('question', q.index, direction)} /></li>)}
+                    <AmountStepper value={q.target} unit="soru" label={`${dayName(preview.week_start, day.date)} ${q.subject} soru`} min={QUESTION_TARGET_RANGE.min} max={QUESTION_TARGET_RANGE.max} disabled={busy} onStep={direction => adjust('question', q.index, direction)} />
+                    <button type="button" className="wpi-remove" disabled={busy} aria-label={`${dayName(preview.week_start, day.date)} ${q.subject} soru hedefini kaldır`} title="Kaldır" onClick={() => removeRow('question', q.index)}><Trash2 size={14} /></button></li>)}
+                  {!day.videos.length && !day.questions.length && <li className="wpi-day-empty">Bu gün boş</li>}
                 </ul>
+                <button type="button" className="wpi-add" disabled={busy} onClick={() => void addRow(day.date, 'day', `${dayName(preview.week_start, day.date)} için ekle`)}><Plus size={14} /> Ekle</button>
               </div>)}
-              {weekQuestions.length > 0 && <div className="wpi-day">
-                <h3>Haftalık hedefler</h3>
+              <div className="wpi-day is-week">
+                <h3>Haftalık soru hedefleri <small>tüm hafta</small></h3>
                 <ul>{weekQuestions.map(q => <li key={`w${q.index}`}><BookOpen size={14} /><span><strong>{q.subject}</strong>{[q.source, q.topic].filter(Boolean).join(' · ') || 'Haftalık hedef'}</span>
-                  <AmountStepper value={q.target} unit="soru" label={`Haftalık ${q.subject} soru`} min={QUESTION_TARGET_RANGE.min} max={QUESTION_TARGET_RANGE.max} disabled={busy} onStep={direction => adjust('question', q.index, direction)} /></li>)}</ul>
-              </div>}
+                  <AmountStepper value={q.target} unit="soru" label={`Haftalık ${q.subject} soru`} min={QUESTION_TARGET_RANGE.min} max={QUESTION_TARGET_RANGE.max} disabled={busy} onStep={direction => adjust('question', q.index, direction)} />
+                  <button type="button" className="wpi-remove" disabled={busy} aria-label={`Haftalık ${q.subject} soru hedefini kaldır`} title="Kaldır" onClick={() => removeRow('question', q.index)}><Trash2 size={14} /></button></li>)}
+                  {!weekQuestions.length && <li className="wpi-day-empty">Haftalık hedef yok</li>}</ul>
+                <button type="button" className="wpi-add" disabled={busy} onClick={() => void addRow(preview.week_start, 'week', 'Haftalık soru hedefi ekle')}><Plus size={14} /> Haftalık hedef ekle</button>
+              </div>
             </div>
             {preview.ok
               ? <div className="admin-tool-toolbar">
