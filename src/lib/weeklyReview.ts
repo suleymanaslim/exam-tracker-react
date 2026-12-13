@@ -34,7 +34,8 @@ export interface ReviewData {
 
 export type TaskStatus = 'done' | 'partial' | 'missed' | 'upcoming'
 export type DayStatus = 'good' | 'partial' | 'missed' | 'rest' | 'today' | 'upcoming'
-export interface DaySession { subjectId: string; subject: string; resource: string | null; minutes: number; count: number }
+/** `extra`: the subject had no video, question or plan item that day (nor a weekly question target), so the work was outside the plan. */
+export interface DaySession { subjectId: string; subject: string; resource: string | null; minutes: number; count: number; extra: boolean }
 export interface DayVideo { id: string; subjectId: string; subject: string; resource: string; planned: number; watched: number; status: TaskStatus; late: boolean }
 export interface DayQuestion {
   id: string; subjectId: string; subject: string; source: string | null; topic: string | null; target: number; solved: number
@@ -43,7 +44,7 @@ export interface DayQuestion {
 export interface DayExtraSolve { subject: string; source: string | null; topic: string | null; solved: number; planDate: string }
 export interface DayReview {
   date: string; name: string; future: boolean; minutes: number; plannedMinutes: number; sessions: DaySession[]
-  videos: DayVideo[]; questions: DayQuestion[]; extraSolves: DayExtraSolve[]; solvedThatDay: number
+  videos: DayVideo[]; questions: DayQuestion[]; extraSolves: DayExtraSolve[]; solvedThatDay: number; extraMinutes: number
   tasksDone: number; tasksTotal: number; status: DayStatus; note: string
 }
 export interface SubjectReview {
@@ -58,10 +59,14 @@ export interface WeekTotals {
   minutes: number; studyDays: number; avgPerStudyDay: number; plannedMinutes: number
   videosPlanned: number; videosWatched: number; questionTarget: number; questionSolved: number; solvedInWeek: number
   completion: number | null; tasksDone: number; tasksTotal: number; elapsedDays: number; weekOpen: boolean
+  /** Minutes on subjects outside that day's plan, and finished days with no study and no solved question. */
+  extraMinutes: number; emptyDays: string[]
 }
+/** Study time grouped by exam (YDS, AGS…), then by resource. `resource` is null for sessions without one. */
+export interface ExamTime { exam: string; minutes: number; studyDays: number; resources: { subject: string; resource: string | null; minutes: number; sessions: number }[] }
 export interface WeeklyReview {
   weekStart: string; weekEnd: string; nextWeekStart: string; today: string; days: DayReview[]; weeklyQuestions: DayQuestion[]
-  subjects: SubjectReview[]; totals: WeekTotals; carry: { videos: CarryVideo[]; questions: CarryQuestion[] }; suggestions: ReviewSuggestion[]
+  subjects: SubjectReview[]; examTimes: ExamTime[]; totals: WeekTotals; carry: { videos: CarryVideo[]; questions: CarryQuestion[] }; suggestions: ReviewSuggestion[]
 }
 
 const n = (value: unknown) => { const x = Number(value); return Number.isFinite(x) ? x : 0 }
@@ -125,6 +130,8 @@ export function buildWeeklyReview(data: ReviewData, weekStart: string, now = new
     }
   }
   const activePlans = data.questionPlans.filter(p => !p.archived_at || resultsByPlan.has(p.id))
+  // A weekly question target covers its subject on every day of the week.
+  const weeklySubjects = new Set(activePlans.filter(p => p.period === 'week' && inWeek(p.date)).map(p => subjectOf(p.subject_id, p.resource_id)))
 
   const dayReviews: DayReview[] = days.map((date, index) => {
     // Bugün henüz bitmedi: yapılmamış işler "yapılmadı" değil "henüz" sayılır.
@@ -134,7 +141,7 @@ export function buildWeeklyReview(data: ReviewData, weekStart: string, now = new
     for (const s of daySessions) {
       const subjectId = subjectOf(s.subject_id, s.resource_id)
       const key = `${subjectId}|${s.resource_id || ''}`
-      const row = grouped.get(key) || { subjectId, subject: subjectName(subjectId), resource: resourceName(s.resource_id), minutes: 0, count: 0 }
+      const row = grouped.get(key) || { subjectId, subject: subjectName(subjectId), resource: resourceName(s.resource_id), minutes: 0, count: 0, extra: false }
       row.minutes += n(s.duration_minutes); row.count += 1
       grouped.set(key, row)
     }
@@ -158,8 +165,12 @@ export function buildWeeklyReview(data: ReviewData, weekStart: string, now = new
       row.solved += n(r.solved_questions)
       extra.set(key, row)
     }
+    const dayItems = planItems.filter(item => item.day_of_week === index + 1)
+    const plannedSubjects = new Set([...weeklySubjects, ...videos.map(v => v.subjectId), ...questions.map(q => q.subjectId), ...dayItems.map(item => subjectOf(item.subject_id, item.resource_id))])
+    for (const row of grouped.values()) row.extra = !!row.subjectId && !plannedSubjects.has(row.subjectId)
+    const extraMinutes = round1([...grouped.values()].filter(g => g.extra).reduce((s, g) => s + g.minutes, 0))
     const minutes = round1([...grouped.values()].reduce((s, g) => s + g.minutes, 0))
-    const plannedMinutes = planItems.filter(item => item.day_of_week === index + 1).reduce((s, item) => s + n(item.planned_minutes), 0) + videoMinutes
+    const plannedMinutes = dayItems.reduce((s, item) => s + n(item.planned_minutes), 0) + videoMinutes
     const tasksTotal = videos.length + questions.length
     const tasksDone = videos.filter(v => v.status === 'done').length + questions.filter(q => q.status === 'done').length
     const solvedThatDay = results.filter(r => istanbulDay(r.created_at) === date).reduce((s, r) => s + n(r.solved_questions), 0)
@@ -170,7 +181,7 @@ export function buildWeeklyReview(data: ReviewData, weekStart: string, now = new
     return {
       date, name: DAY_NAMES[index], future, minutes, plannedMinutes: Math.round(plannedMinutes),
       sessions: [...grouped.values()].map(g => ({ ...g, minutes: round1(g.minutes) })).sort((a, b) => b.minutes - a.minutes),
-      videos, questions, extraSolves: [...extra.values()], solvedThatDay, tasksDone, tasksTotal, status, note: notes.get(date) || '',
+      videos, questions, extraSolves: [...extra.values()], solvedThatDay, extraMinutes, tasksDone, tasksTotal, status, note: notes.get(date) || '',
     }
   })
 
@@ -219,6 +230,8 @@ export function buildWeeklyReview(data: ReviewData, weekStart: string, now = new
     completion: completionParts.length ? completionParts.reduce((a, b) => a + b, 0) / completionParts.length : null,
     tasksDone: elapsed.reduce((s, d) => s + d.tasksDone, 0) + countedWeekly.filter(q => q.status === 'done').length,
     tasksTotal: elapsed.reduce((s, d) => s + d.tasksTotal, 0) + countedWeekly.length, elapsedDays: elapsed.length, weekOpen,
+    extraMinutes: round1(dayReviews.reduce((s, d) => s + d.extraMinutes, 0)),
+    emptyDays: dayReviews.filter(d => d.date < today && d.minutes === 0 && d.solvedThatDay === 0 && !d.videos.some(v => v.watched > 0)).map(d => d.date),
   }
 
   // Devredenler: geçmiş günlerde bitmeyen video ve soru hedefleri.
@@ -231,7 +244,24 @@ export function buildWeeklyReview(data: ReviewData, weekStart: string, now = new
     ],
   }
 
-  const review: WeeklyReview = { weekStart, weekEnd, nextWeekStart, today, days: dayReviews, weeklyQuestions, subjects: subjectRows, totals, carry, suggestions: [] }
+  // Sınav ve kaynak bazında süre
+  const examMap = new Map<string, { minutes: number; days: Set<string>; resources: Map<string, ExamTime['resources'][number]> }>()
+  for (const day of dayReviews) for (const s of day.sessions) {
+    const examId = subjects.get(s.subjectId)?.exam_id
+    const exam = (examId && exams.get(examId)) || 'Sınav belirtilmemiş'
+    const group = examMap.get(exam) || { minutes: 0, days: new Set<string>(), resources: new Map() }
+    group.minutes += s.minutes; group.days.add(day.date)
+    const key = `${s.subjectId}|${s.resource || ''}`
+    const row = group.resources.get(key) || { subject: s.subject, resource: s.resource, minutes: 0, sessions: 0 }
+    row.minutes += s.minutes; row.sessions += s.count
+    group.resources.set(key, row); examMap.set(exam, group)
+  }
+  const examTimes: ExamTime[] = [...examMap].map(([exam, group]) => ({
+    exam, minutes: round1(group.minutes), studyDays: group.days.size,
+    resources: [...group.resources.values()].map(row => ({ ...row, minutes: round1(row.minutes) })).sort((a, b) => b.minutes - a.minutes),
+  })).sort((a, b) => b.minutes - a.minutes)
+
+  const review: WeeklyReview = { weekStart, weekEnd, nextWeekStart, today, days: dayReviews, weeklyQuestions, subjects: subjectRows, examTimes, totals, carry, suggestions: [] }
   review.suggestions = buildSuggestions(review)
   return review
 }
@@ -300,17 +330,18 @@ export function buildReviewExport(review: WeeklyReview, context?: unknown) {
     ozet: {
       toplam_calisma_dk: totals.minutes, calisilan_gun: totals.studyDays, gecen_gun: totals.elapsedDays, calisilan_gun_ortalamasi_dk: totals.avgPerStudyDay,
       video: { planlanan: totals.videosPlanned, izlenen: totals.videosWatched }, soru: { hedef: totals.questionTarget, hedeften_cozulen: totals.questionSolved, haftada_girilen_toplam: totals.solvedInWeek },
-      gorev: { tamamlanan: totals.tasksDone, toplam: totals.tasksTotal }, hafta_devam_ediyor: totals.weekOpen || undefined, plan_uyumu_yuzde: totals.completion == null ? null : Math.round(totals.completion * 100),
+      gorev: { tamamlanan: totals.tasksDone, toplam: totals.tasksTotal }, plan_disi_calisma_dk: totals.extraMinutes, bos_gecen_gunler: totals.emptyDays, hafta_devam_ediyor: totals.weekOpen || undefined, plan_uyumu_yuzde: totals.completion == null ? null : Math.round(totals.completion * 100),
     },
     gunler: review.days.map(d => ({
       tarih: d.date, gun: d.name, durum: dayStatusText[d.status], calisma_dk: d.minutes, planlanan_dk: d.plannedMinutes || null,
-      oturumlar: d.sessions.map(s => ({ ders: s.subject, kaynak: s.resource, dk: s.minutes, oturum: s.count })),
+      oturumlar: d.sessions.map(s => ({ ders: s.subject, kaynak: s.resource, dk: s.minutes, oturum: s.count, plan_disi: s.extra || undefined })),
       videolar: d.videos.map(v => ({ ders: v.subject, kaynak: v.resource, planlanan: v.planned, izlenen: v.watched, durum: statusText[v.status], gec_tamamlandi: v.late || undefined })),
       sorular: d.questions.map(q => ({ ders: q.subject, kaynak: q.source, konu: q.topic, hedef: q.target, cozulen: q.solved, o_gun_girilen: q.solvedThatDay, dogru: q.correct, yanlis: q.wrong, durum: statusText[q.status] })),
       plan_disi_cozumler: d.extraSolves.map(x => ({ ders: x.subject, kaynak: x.source, konu: x.topic, cozulen: x.solved, hedefin_gunu: x.planDate })),
       koc_yorumu: d.note.trim() || null,
     })),
     haftalik_soru_hedefleri: review.weeklyQuestions.map(q => ({ ders: q.subject, kaynak: q.source, konu: q.topic, hedef: q.target, cozulen: q.solved, dogru: q.correct, yanlis: q.wrong, durum: statusText[q.status] })),
+    sinav_ve_kaynak_sureleri: review.examTimes.map(e => ({ sinav: e.exam, toplam_dk: e.minutes, calisilan_gun: e.studyDays, kaynaklar: e.resources.map(r => ({ ders: r.subject, kaynak: r.resource, dk: r.minutes, oturum: r.sessions })) })),
     ders_ozeti: review.subjects.map(s => ({
       ders: s.name, sinav: s.exam, calisma_dk: s.minutes, calisilan_gun: s.studyDays, video: { planlanan: s.videosPlanned, izlenen: s.videosWatched },
       soru: { hedef: s.questionTarget, cozulen: s.questionSolved, dogru: s.correct || null, yanlis: s.wrong || null }, plan_uyumu_yuzde: s.completion == null ? null : Math.round(s.completion * 100),
@@ -324,6 +355,7 @@ export function buildReviewExport(review: WeeklyReview, context?: unknown) {
     veri_aciklamalari: [
       'calisma_dk: kişinin sayaçla kaydettiği gerçek süre, İstanbul saatine göre güne yazılır.',
       'Video ilerlemesi şu anki durumdur; videonun hangi gün izlendiği bilinmez, planlandığı güne göre gösterilir.',
+      'oturumlar[].plan_disi: o gün planda (video, soru, plan maddesi ya da haftalık soru hedefi) olmayan derse yapılan çalışma. bos_gecen_gunler: biten günlerden hiç çalışma ve soru girilmeyenler.',
       'Soru çözümleri girildiği güne yazılır; "plan_disi_cozumler" başka günün hedefine o gün girilen çözümlerdir.',
       'dogru/yanlis null ise doğruluk bilinmiyor; sıfır kabul etme.',
       'koc_yorumu: koçun o gün için yazdığı nottur; değerlendirmede öncelikli bağlam olarak kullan.',

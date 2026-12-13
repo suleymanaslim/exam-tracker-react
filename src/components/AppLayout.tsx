@@ -90,7 +90,7 @@ export default function AppLayout({ userId }: { userId: string }) {
   const [roleAccount, setRoleAccount] = useState<string | null>(null)
   const isAdmin = roleAccount === userId && storedIsAdmin
   // Only impersonation/admin routes need a role check before mounting their contents.
-  const contextReady = roleAccount === userId || (!impersonatedUserId && !requestedImpersonation && location.pathname !== '/admin' && location.pathname !== '/weekly-import')
+  const contextReady = roleAccount === userId || (!impersonatedUserId && !requestedImpersonation && !['/admin', '/weekly-import', '/weekly-review'].includes(location.pathname))
   const navPath = location.pathname === '/timed-mock-exam' ? '/study' : location.pathname
   const { plans: monthlyPlans } = useMonthlyPlanAccess()
   const canViewMonthlyPlan = isAdmin || monthlyPlans.length > 0

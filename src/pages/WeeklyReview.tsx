@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight, BookOpenCheck, Bot, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, ClipboardCopy, Clock3,
-  Compass, Download, ListChecks, MessageSquareText, Minus, Sparkles, Target, TriangleExclamationPoint, Video, X,
+  Compass, Download, GraduationCap, ListChecks, MessageSquareText, Minus, Sparkles, Target, TriangleExclamationPoint, Video, X,
 } from 'lucide-react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
@@ -14,6 +14,7 @@ import {
   DEFAULT_REVIEW_PROMPT, buildReviewExport, buildWeeklyReview, extractPlanJson, fillReviewPrompt,
   type DayReview, type DayStatus, type ReviewData, type ReviewSuggestion, type TaskStatus,
 } from '../lib/weeklyReview'
+import type { WeeklyReview as ReviewModel } from '../lib/weeklyReview'
 import { readWeeklyReviewData, saveReviewNote } from '../lib/weeklyReviewData'
 import './Plan.css'
 import './Admin.css'
@@ -174,7 +175,7 @@ export default function WeeklyReview() {
 
       {review && t && <>
         <section className="wr-totals" aria-label="Hafta özeti">
-          <div className="wr-total is-primary"><span>Toplam çalışma</span><strong>{minutesLabel(t.minutes)}</strong><small>{t.studyDays} / {t.elapsedDays} gün çalıştı</small></div>
+          <div className="wr-total is-primary"><span>Toplam çalışma</span><strong>{minutesLabel(t.minutes)}</strong><small>{t.studyDays} / {t.elapsedDays} gün çalıştı{t.extraMinutes > 0 ? ` · ${minutesLabel(t.extraMinutes)} plan dışı` : ''}</small></div>
           <div className="wr-total"><span>Gün ortalaması</span><strong>{minutesLabel(t.avgPerStudyDay)}</strong><small>çalıştığı günlerde</small></div>
           <div className="wr-total"><span>Video</span><strong>{t.videosWatched}<em>/{t.videosPlanned}</em></strong><small>izlenen / planlanan{t.weekOpen ? ' · bugüne kadar' : ''}</small></div>
           <div className="wr-total"><span>Soru</span><strong>{t.questionSolved}<em>/{t.questionTarget}</em></strong><small>hedeften çözülen · haftada {t.solvedInWeek} girildi</small></div>
@@ -205,6 +206,8 @@ export default function WeeklyReview() {
           </div>
 
           <aside className="wr-side">
+            <GapsCard review={review} onDay={scrollToDay} />
+            <ExamTimesCard review={review} />
             <section className="plan-card wr-card">
               <div className="plan-card-head"><h2>Sistem önerileri</h2><Sparkles size={18} /></div>
               <ul className="wr-suggestions">{review.suggestions.map(s => <Suggestion key={s.id} s={s} />)}</ul>
@@ -270,6 +273,45 @@ export default function WeeklyReview() {
   )
 }
 
+/** Finished days with nothing done, and everything done outside the plan, in one list. */
+function GapsCard({ review, onDay }: { review: ReviewModel; onDay: (date: string) => void }) {
+  const byDate = new Map(review.days.map(day => [day.date, day]))
+  const empty = review.totals.emptyDays.map(date => byDate.get(date)!)
+  const extras = review.days.filter(day => day.sessions.some(s => s.extra) || day.extraSolves.length)
+  const dayLink = (date: string, name: string) => <button type="button" className="wr-day-link" onClick={() => onDay(date)}>{name} <small>{formatTR(date, { day: 'numeric', month: 'short' })}</small></button>
+  return <section className="plan-card wr-card" aria-labelledby="wr-gaps">
+    <div className="plan-card-head"><h2 id="wr-gaps">Boş günler ve ekstralar</h2><CalendarDays size={18} /></div>
+    <div className="wr-pad wr-gaps">
+      <h3>Hiçbir şey yapılmayan günler <span>{empty.length}</span></h3>
+      {empty.length ? <ul>{empty.map(day => <li key={day.date}>{dayLink(day.date, day.name)}
+        <span>{day.tasksTotal ? `${day.tasksTotal} planlı görev yapılmadı` : day.plannedMinutes ? `≈${minutesLabel(day.plannedMinutes)} plan vardı` : 'Plan da yoktu'}</span></li>)}</ul>
+        : <p className="wr-none">{review.totals.elapsedDays ? 'Biten her gün bir şey yapılmış.' : 'Henüz biten gün yok.'}</p>}
+      <h3>Plan dışı yapılanlar {review.totals.extraMinutes > 0 && <span>{minutesLabel(review.totals.extraMinutes)}</span>}</h3>
+      {extras.length ? <ul>{extras.map(day => <li key={day.date}>{dayLink(day.date, day.name)}
+        <span>{[
+          ...day.sessions.filter(s => s.extra).map(s => `${s.subject}${s.resource ? ` (${s.resource})` : ''} ${minutesLabel(s.minutes)}`),
+          ...day.extraSolves.map(x => `+${x.solved} soru ${x.subject}${x.topic ? ` (${x.topic})` : ''}`),
+        ].join(' · ')}</span></li>)}</ul>
+        : <p className="wr-none">Plan dışı çalışma yok.</p>}
+    </div>
+  </section>
+}
+
+/** Total study time per exam (e.g. YDS), with each resource's share. */
+function ExamTimesCard({ review }: { review: ReviewModel }) {
+  return <section className="plan-card wr-card" aria-labelledby="wr-exam-times">
+    <div className="plan-card-head"><h2 id="wr-exam-times">Sınav ve kaynak bazında süre</h2><GraduationCap size={18} /></div>
+    {review.examTimes.length ? <div className="wr-pad wr-exam-times">{review.examTimes.map(group => <details key={group.exam} open>
+      <summary><b>{group.exam}</b><span>{group.studyDays} gün</span><strong>{minutesLabel(group.minutes)}</strong></summary>
+      <ul>{group.resources.map(row => <li key={`${row.subject}|${row.resource}`}>
+        <span><b>{row.resource || 'Kaynak seçilmeden'}</b><small>{row.subject} · {row.sessions} oturum</small></span>
+        <strong>{minutesLabel(row.minutes)}</strong>
+        <i aria-hidden="true"><em style={{ width: `${group.minutes ? Math.round(row.minutes / group.minutes * 100) : 0}%` }} /></i>
+      </li>)}</ul>
+    </details>)}</div> : <p className="admin-tool-hint wr-pad">Bu hafta çalışma kaydı yok.</p>}
+  </section>
+}
+
 function Suggestion({ s }: { s: ReviewSuggestion }) {
   const Icon = TONE_ICON[s.tone]
   return <li className={`wr-suggestion is-${s.tone}`}><Icon size={16} aria-hidden="true" /><div><b>{s.title}</b><p>{s.text}</p></div></li>
@@ -282,14 +324,14 @@ function DayCard({ day, note, onNote, onBlur }: { day: DayReview; note?: NoteSta
     <header className="wr-day-head">
       <div><h2>{day.name}</h2><span>{formatTR(day.date)}</span></div>
       <span className={`wr-badge is-${day.status}`}>{DAY_LABEL[day.status]}</span>
-      <div className="wr-day-time"><Clock3 size={14} aria-hidden="true" /><strong>{day.minutes ? minutesLabel(day.minutes) : '0 dk'}</strong>{day.plannedMinutes > 0 && <small>/ ≈{minutesLabel(day.plannedMinutes)} plan</small>}</div>
+      <div className="wr-day-time"><Clock3 size={14} aria-hidden="true" /><strong>{day.minutes ? minutesLabel(day.minutes) : '0 dk'}</strong>{day.extraMinutes > 0 && <small className="wr-extra-time">{minutesLabel(day.extraMinutes)} plan dışı</small>}{day.plannedMinutes > 0 && <small>/ ≈{minutesLabel(day.plannedMinutes)} plan</small>}</div>
     </header>
     {empty ? <p className="admin-tool-hint wr-pad">{day.future ? 'Bu gün henüz gelmedi; plan yok.' : 'Bu gün için plan ya da çalışma kaydı yok.'}</p> :
       <div className="wr-day-body">
         <div className="wr-col">
           <h3><Clock3 size={14} />Çalışma</h3>
           {day.sessions.length ? <ul className="wr-sessions">{day.sessions.map(s => <li key={`${s.subjectId}|${s.resource}`}>
-            <span><b>{s.subject}</b>{s.resource && <small>{s.resource}</small>}</span><strong>{minutesLabel(s.minutes)}</strong>
+            <span><b>{s.subject}</b>{s.extra && <em className="wr-tag-extra">plan dışı</em>}{s.resource && <small>{s.resource}</small>}</span><strong>{minutesLabel(s.minutes)}</strong>
           </li>)}</ul> : <p className="wr-none">Kayıt yok</p>}
         </div>
         <div className="wr-col">

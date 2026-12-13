@@ -107,3 +107,31 @@ test('plan JSON is extracted from a Claude answer', () => {
   assert.equal(JSON.parse(extractPlanJson('{"week_start":"2026-12-14","questions":[]}')).week_start, '2026-12-14')
   assert.equal(extractPlanJson('JSON yok'), null)
 })
+
+test('empty days, unplanned work and exam/resource totals', () => {
+  const data = base()
+  data.exams.push({ id: 'e2', name: 'YDS' })
+  data.subjects.push({ id: 'en', name: 'İngilizce', exam_id: 'e2' })
+  data.resources.push({ id: 'env', subject_id: 'en', name: 'YDS Kelime Video' })
+  data.sessions.push(
+    { id: 'x1', subject_id: 'tr', resource_id: 'trv', started_at: '2026-12-10T09:00:00+03:00', duration_minutes: 20 },
+    { id: 'x2', subject_id: 'en', resource_id: 'env', started_at: '2026-12-08T10:00:00+03:00', duration_minutes: 50 },
+    { id: 'x3', subject_id: 'en', resource_id: 'env', started_at: '2026-12-10T10:00:00+03:00', duration_minutes: 25 },
+  )
+  const r = buildWeeklyReview(data, WEEK, NOW)
+  const [mon, tue, , thu] = r.days
+  assert.equal(mon.sessions[0].extra, false) // videosu olan ders planlı sayılır
+  assert.equal(thu.sessions.find(s => s.subjectId === 'sy')?.extra ?? false, false) // haftalık soru hedefi var
+  assert.equal(thu.sessions.find(s => s.subjectId === 'tr').extra, true)
+  assert.equal(tue.extraMinutes, 50); assert.equal(thu.extraMinutes, 45)
+  assert.equal(r.totals.extraMinutes, 95)
+  assert.deepEqual(r.totals.emptyDays, ['2026-12-09'])
+  const yds = r.examTimes.find(e => e.exam === 'YDS')
+  assert.equal(yds.minutes, 75); assert.equal(yds.studyDays, 2)
+  assert.deepEqual(yds.resources.map(x => [x.resource, x.minutes, x.sessions]), [['YDS Kelime Video', 75, 2]])
+  assert.equal(r.examTimes.find(e => e.exam === 'AGS').minutes, 245)
+  const json = buildReviewExport(r, { video_resources: [] })
+  assert.equal(json.ozet.plan_disi_calisma_dk, 95)
+  assert.deepEqual(json.ozet.bos_gecen_gunler, ['2026-12-09'])
+  assert.ok(json.sinav_ve_kaynak_sureleri.some(e => e.sinav === 'YDS'))
+})

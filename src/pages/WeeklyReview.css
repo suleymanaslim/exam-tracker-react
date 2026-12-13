@@ -95,3 +95,28 @@
   .wr-note{padding:10px 14px 12px}.wr-card .wr-pad{padding:12px 14px}
   .wr-steps{padding:4px 16px 18px}
 }
+/* Plan dışı etiketleri, boş günler/ekstralar ve sınav-kaynak süreleri */
+.wr-tag-extra{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#fff4e5;color:#a15c07;font-size:11px;font-style:normal;font-weight:600;vertical-align:1px}
+.wr-extra-time{margin-left:6px;color:#a15c07}
+.wr-gaps h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:13px;font-weight:600;color:#3a4b61}
+.wr-gaps h3:not(:first-child){margin-top:14px}
+.wr-gaps h3 span{padding:0 7px;border-radius:9px;background:#eef2f7;color:#52667e;font-size:11.5px;font-weight:600}
+.wr-gaps ul{list-style:none;margin:0;padding:0}
+.wr-gaps li{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-bottom:1px solid #f1f4f8;font-size:13px;color:#52667e}
+.wr-gaps li:last-child{border-bottom:0}
+.wr-day-link{align-self:flex-start;padding:0;border:0;background:none;color:#24354a;font:inherit;font-weight:600;cursor:pointer}
+.wr-day-link small{color:#8190a3;font-weight:400}
+.wr-day-link:hover{color:#4269a8;text-decoration:underline}
+.wr-day-link:focus-visible{outline:2px solid #4269a8;outline-offset:2px;border-radius:4px}
+.wr-exam-times details+details{margin-top:12px;padding-top:12px;border-top:1px solid #eef2f7}
+.wr-exam-times summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;font-size:14px;color:#24354a}
+.wr-exam-times summary span{color:#8190a3;font-size:12px}
+.wr-exam-times summary strong{margin-left:auto;font-size:16px;color:#4269a8;font-variant-numeric:tabular-nums}
+.wr-exam-times ul{list-style:none;margin:8px 0 0;padding:0}
+.wr-exam-times li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:6px 0;font-size:13px}
+.wr-exam-times li span{display:flex;flex-direction:column;min-width:0}
+.wr-exam-times li b{font-weight:600;color:#3a4b61;overflow-wrap:anywhere}
+.wr-exam-times li small{color:#8190a3;font-size:11.5px}
+.wr-exam-times li strong{font-variant-numeric:tabular-nums;color:#24354a;font-weight:600}
+.wr-exam-times li i{grid-column:1/-1;height:4px;border-radius:3px;background:#eef2f7;overflow:hidden}
+.wr-exam-times li i em{display:block;height:100%;border-radius:inherit;background:#8ba7d1}
