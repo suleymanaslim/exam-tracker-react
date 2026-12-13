@@ -4,6 +4,7 @@ import { examHasPoints, examScoreLabel } from '../lib/examTemplates'
 import { useEffect, useState, useMemo, useRef, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
+import PageLoader from '../components/PageLoader'
 import { Plus, Trash2, Calendar, Award, List, X, Edit3, Eye, Download, Loader2 } from 'lucide-react'
 import Swal from 'sweetalert2'
 import CustomSelect from '../components/CustomSelect'
@@ -327,7 +328,7 @@ export default function Results() {
   const filteredGroups = resultGroups.filter(group => group.examId === listExamFilter)
   const visibleGroups = listExamFilter === 'all' || !filteredGroups.length ? resultGroups : filteredGroups
 
-  if (loading) return <div className="h-full flex items-center justify-center text-[#718096]">Yükleniyor...</div>
+  if (loading) return <PageLoader label="Denemeler yükleniyor" />
 
   return (
     <div className="suite-page suite-results flex flex-col h-full gap-4 pb-4">

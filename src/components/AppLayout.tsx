@@ -17,6 +17,7 @@ import { useTimerStore } from '../lib/timerStore'
 import { useAdminStore } from '../lib/adminStore'
 import { ShieldAlert } from 'lucide-react'
 import { useMonthlyPlanAccess } from '../lib/useMonthlyPlanAccess'
+import PageLoader from './PageLoader'
 import { useMockExamRuntime } from '../lib/useMockExamRuntime'
 import { useMockExamStore } from '../lib/mockExamStore'
 import { formatMockDuration, mockExamTime } from '../lib/mockExamSession'
@@ -160,7 +161,7 @@ export default function AppLayout({ userId }: { userId: string }) {
         )}
         <MockExamBadge />
         <div className="flex-1 overflow-auto p-4 md:p-5 pb-20 md:pb-5">
-          <RouteBoundary key={location.pathname}><Suspense fallback={<div className="route-loading" role="status">Sayfa hazırlanıyor…</div>}>{contextReady ? <Outlet key={impersonatedUserId || userId} /> : <p className="p-4 text-sm text-slate-500">Hesap yükleniyor…</p>}</Suspense></RouteBoundary>
+          <RouteBoundary key={location.pathname}><Suspense fallback={<PageLoader />}>{contextReady ? <Outlet key={impersonatedUserId || userId} /> : <PageLoader label="Hesap yükleniyor" />}</Suspense></RouteBoundary>
         </div>
       </main>
 

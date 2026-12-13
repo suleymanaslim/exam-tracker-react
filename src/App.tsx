@@ -8,6 +8,7 @@ import AppLayout from './components/AppLayout'
 import RouteBoundary from './components/RouteBoundary'
 
 import { useGlobalTimer } from './lib/useGlobalTimer'
+import PageLoader from './components/PageLoader'
 
 function TimerRuntime({ userId }: { userId: string | null }) {
   useGlobalTimer(userId)
@@ -46,13 +47,13 @@ function App() {
 
   if (sessionError) return <div className="route-error" role="alert"><p>Oturum yüklenemedi. Bağlantını kontrol edip tekrar dene.</p><button type="button" onClick={() => window.location.reload()}>Yeniden dene</button></div>
   if (loading) {
-    return <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-zinc-500">Yükleniyor...</div>
+    return <PageLoader full label="ExamTracker açılıyor" />
   }
 
   return (
     <BrowserRouter>
       <TimerRuntime userId={session?.user.id || null} />
-      <RouteBoundary><Suspense fallback={<div className="route-loading" role="status">Sayfa hazırlanıyor…</div>}>
+      <RouteBoundary><Suspense fallback={<PageLoader full />}>
       <Routes>
         <Route 
           path="/login" 
