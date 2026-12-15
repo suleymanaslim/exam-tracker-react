@@ -44,16 +44,19 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 - **Çalışma ekle:** Geçmiş tarihli manuel oturum girişi.
 
 ### Video planı
-- Haftalık video takvimi, kaynak bazında kalan video ve tahmini süre, yazdırılabilir plan. 1440 px’den dar ekranlarda ders paneli takvimin üstünde açılır-kapanır olur; dizüstünde de yedi gün birlikte görünür.
+- İki görünüm, özet kartındaki **Günlük | Haftalık** düğmesiyle seçilir (seçim cihazda hatırlanır). Üstteki özet haftanın izlenen/toplam videosunu, toplam ve kalan süreyi ve **Kaldığın yerden** kısayolunu gösterir.
+  - **Günlük:** 7 günlük şeritten gün seçilir; o günün videoları ders ve kaynak adı tam yazılı geniş satırlarda, büyük izleme noktalarıyla görünür. Dersler sağda (dar ekranda altta) ilerleme halkasıyla listelenir.
+  - **Haftalık:** Yedi gün sütunu; her sütunda gün toplamı, ilerleme çubuğu, “tümünü izlendi” ve gün menüsü vardır. Gün başlığına dokunmak o günü Günlük görünümde açar. Kartlardaki ⋮⋮ ve ⋯ fareyle üzerine gelince görünür. Dar ekranlarda günler alt alta dizilir; dersler takvimin altındadır.
+- **Yazdır / PDF** hangi görünümde olunursa olsun haftanın tamamını tek A4 yatay sayfaya basar.
 - Sayfa açılırken yalnızca bu haftadan itibarenki satırlar, yarım kalan parçalı videolar ve eski haftalar için sadece izleme toplamına gereken küçük sütunlar okunur; önceki haftalara gidildikçe o hafta ayrıca yüklenir.
-- Kartlar yalnızca **⋮⋮ tutamağından** sürüklenerek (dokunmatikte kısa basılı tutup), ya da klavyeyle (sol/sağ ok) başka güne taşınır; kartın kendisine dokunmak veya sayfayı kaydırmak kartı taşımaz. İlerleme korunur.
-- İki günün planı gün menüsündeki **Başka günle değiştir…** ile, hedef gün seçilerek değiştirilir. Video eklemek için günün altındaki **Video ekle** kullanılır (ders seçili değilse pencerede sorulur).
+- Haftalık görünümde kartlar yalnızca **⋮⋮ tutamağından** sürüklenerek (dokunmatikte kısa basılı tutup), ya da klavyeyle (sol/sağ ok) başka güne taşınır; her iki görünümde ⋯ menüsündeki **Başka güne taşı…** de kullanılabilir; kartın kendisine dokunmak veya sayfayı kaydırmak kartı taşımaz. İlerleme korunur.
+- İki günün planı gün menüsündeki **Başka günle değiştir…** ile, hedef gün seçilerek değiştirilir. Video eklemek için günün altındaki **Video ekle** kullanılır (bir ders seçiliyse doğrudan o ders eklenir) (ders seçili değilse pencerede sorulur).
 - **Geri al:** Ekleme, taşıma, gün değiştirme, kaydırma, silme, günü temizleme, izleme kaydı ve “Tümünü izlendi say” sonrası ekranın altında 6 sn **Geri al** bildirimi çıkar.
 - **İzlenmedi yap:** Kart menüsünden izleme sıfırlanır. Pazartesiye kaydedilmiş parçalı videoda **Tamamlanmayı geri al** videoyu planlandığı güne, son parçası izlenmemiş olarak döndürür (`video_watch_undo.sql` gerekir).
 - **Parçalı izleme:** Tek videolu görevler 2, 3 veya 4 parçaya bölünebilir. Kısmi izleme izlenen video sayısına eklenmez. Tamamlanınca Türkiye saatine göre o haftanın pazartesisine sabit 1 video yazılır; bu kayıt taşınamaz/düzenlenemez, yalnızca onayla silinir veya **Tamamlanmayı geri al** ile plana döndürülür.
 - **Devam eden videolar:** Yarım kalan parçalı videolar sonraki günlerde Çalışma sayfasında kalan parça ve süreyle görünür; **“… parçayı bitirdim”** düğmesiyle ilerleme oradan da kaydedilir.
 
-- **Hızlı izleme:** Kartın altındaki noktalar videoları (parçalı videoda parçaları) gösterir; bir noktaya dokunmak o kadarını izlendi olarak anında kaydeder, dolu son noktaya tekrar dokunmak bir azaltır. Her işaretlemeden sonra “Geri al” çıkar. 6'dan fazla videoda nokta yerine çubuk ve **+1** düğmesi vardır. Son parça işaretlenince onay sorulur.
+- **Hızlı izleme:** Kartın altındaki noktalar videoları (parçalı videoda parçaları) gösterir; bir noktaya dokunmak o kadarını izlendi olarak anında kaydeder, dolu son noktaya tekrar dokunmak bir azaltır. Her işaretlemeden sonra “Geri al” çıkar. Çok videolu görevlerde (haftalıkta 5, günlükte 8'den fazla) nokta yerine çubuk ve **+1** düğmesi vardır. Son parça işaretlenince onay sorulur.
 - **Durumlar:** izlenen kart yeşil zeminli, pazartesiye kaydedilen parçalı video kesikli çerçeveli ve “Pzt’ye kaydedildi” rozetli. Gün başlığında “5/7” ilerleme çubuğu ve tek dokunuşla “tümünü izlendi say” düğmesi bulunur.
 - **Ayrıntılı pencere** (karta dokununca): başlıkta ders, kaynak ve gün; çok videoda “Kaç video izledin?” (0'dan başlar), tek videoda “İzlemedim / Parça parça / İzledim”. Altta canlı özet (“1/3 video izlendi · 80 dk kaldı”).
 
@@ -168,7 +171,7 @@ Tarayıcı testleri üretim derlemesini sahte Supabase yanıtlarıyla çalışt�
 npx playwright install chromium
 VITE_SUPABASE_URL=https://exam-test.supabase.co VITE_SUPABASE_ANON_KEY=fixture npm run build
 
-npm run test:plans             # video planı: taşıma, parçalı izleme, yazdırma
+npm run test:plans             # video planı: günlük/haftalık görünüm, taşıma, parçalı izleme, yazdırma
 npm run test:question-notes    # soru planı: not, kopyalama, taşıma
 npm run test:pomodoro-presets  # hazır sayaçlar, seçim kalıcılığı, mobil görünüm
 npm run test:day-preview       # çalışma kenar çubuğunda gün önizleme

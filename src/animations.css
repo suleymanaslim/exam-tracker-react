@@ -26,7 +26,7 @@
   }
 
   /* 7. Tamamlanan görevin işareti "pop" yapar. */
-  .question-card.is-done .question-card-top svg, .video-plan-card.is-done .video-card-status svg, .study-task-complete svg { animation: et-pop .45s cubic-bezier(.3,1.6,.5,1) both; }
+  .question-card.is-done .question-card-top svg, .study-task-complete svg { animation: et-pop .45s cubic-bezier(.3,1.6,.5,1) both; }
 
   /* 8. Pencereler yumuşak açılır, arka plan hafif bulanıklaşır. */
   .swal2-popup.swal2-show { animation: et-dialog-in .24s cubic-bezier(.2,.9,.3,1.15) both; }

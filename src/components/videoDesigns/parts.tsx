@@ -10,10 +10,10 @@ export function WatchTrack({ item, name, onQuickWatch, disabled = false, max = 6
   if (units > max) return <span className={`vd-track vd-track-${size}`}>
     <span className="vd-mini" aria-hidden="true"><i style={{ width: `${ratio * 100}%` }} /></span>
     <small>{current}/{units}</small>
-    <button type="button" className="vd-plus" disabled={disabled || current >= units} aria-label={`${name}: bir ${unit} daha izlendi`} onClick={event => { event.stopPropagation(); onQuickWatch(item, current + 1) }}>+1</button>
+    <button type="button" className="vd-plus" data-print-remove disabled={disabled || current >= units} aria-label={`${name}: bir ${unit} daha izlendi`} onClick={event => { event.stopPropagation(); onQuickWatch(item, current + 1) }}>+1</button>
   </span>
   return <span className={`vd-dots vd-dots-${size}`} role="group" aria-label={`${name} hızlı işaretle`}>
-    {Array.from({ length: units }, (_, i) => i + 1).map(step => <button key={step} type="button" className={step <= current ? 'is-on' : ''} disabled={disabled} aria-pressed={step <= current}
+    {Array.from({ length: units }, (_, i) => i + 1).map(step => <button key={step} type="button" data-print-keep className={step <= current ? 'is-on' : ''} disabled={disabled} aria-pressed={step <= current}
       aria-label={`${name}: ${step === current ? `${step}. ${unit} izlenmedi yap` : `${step}/${units} ${unit} izlendi`}`} title={step === current ? 'Geri al' : `${step}/${units} ${unit}`}
       onClick={event => { event.stopPropagation(); onQuickWatch(item, step === current ? step - 1 : step) }}><i /></button>)}
   </span>

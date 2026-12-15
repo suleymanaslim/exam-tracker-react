@@ -70,9 +70,12 @@ export function openVideoPlanPrint(calendar: HTMLElement): boolean {
     #print-content.suite-page{padding:0!important;margin:0!important;max-width:none!important;height:auto!important;gap:0!important;overflow:visible!important}
     #printed-calendar,#printed-calendar>div:first-child{height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;flex:none!important}
     #printed-calendar .sticky{position:static!important}
-    #printed-calendar .video-week-scroll{overflow:visible!important}
-    #printed-calendar .video-week-board{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;min-width:0!important}
-    #printed-calendar .video-day-column{display:block!important}
+    #printed-calendar .vd-week-scroll{overflow:visible!important;border:1px solid #dfe6ef!important}
+    #printed-calendar .vd-week-board{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;min-width:0!important;gap:0!important}
+    #printed-calendar .vd-wcol{border:0!important;border-right:1px solid #edf1f6!important;border-radius:0!important}
+    #printed-calendar .vd-wcol-head{flex-direction:column!important;align-items:stretch!important;padding-right:10px!important}
+    #printed-calendar .vd-wcard-tools{display:none!important}
+    #printed-calendar .vd-wcard>strong{padding-right:0!important}
     #printed-calendar *{print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important;animation:none!important;transition:none!important}
     @media print{html,body{width:277mm!important;height:185mm!important;overflow:hidden!important;background:white!important}#print-toolbar{display:none!important}#print-paper{margin:0!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}#print-content{break-inside:avoid}}
   </style></head><body><div id="print-toolbar"><span>Haftalık video planı · Tek sayfa</span><button id="print-button" disabled>Hazırlanıyor…</button></div><main id="print-paper"><div id="print-content" class="suite-page suite-videoplan">${copy.outerHTML}</div></main><script>(${initializeVideoPrint.toString()})(${width},${fitPrintScale.toString()});</script></body></html>`

@@ -3,8 +3,9 @@ import './VideoPlan.css'
 import '../components/videoDesigns/videoDesigns.css'
 import { Link } from 'react-router-dom'
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
-import { Plus, Download, Printer, Settings, EyeOff, ChevronDown } from 'lucide-react'
+import { Download, Printer, Settings, EyeOff, ChevronDown } from 'lucide-react'
 import Swal from 'sweetalert2'
 import { useAdminStore } from '../lib/adminStore'
 import FocusDesign from '../components/videoDesigns/FocusDesign'
@@ -13,11 +14,10 @@ import { playlistURL } from '../lib/playlist'
 import { openVideoPlanPrint } from '../lib/videoPlanPrint'
 import { buildVideoPlanExport } from '../lib/videoPlanExport'
 import ResetVideoProgressButton from '../components/ResetVideoProgressButton'
-import { isSplitVideo, isPendingVideo, videoDisplayDate, watchedVideos, videoPartLabel } from '../lib/videoWatch'
+import { isSplitVideo, isPendingVideo, videoDisplayDate, watchedVideos } from '../lib/videoWatch'
 import type { VideoWatchState } from '../lib/videoWatch'
 import { fetchVideoHistory, fetchVideoPlanItems } from '../lib/videoPlanData'
 import type { VideoHistoryRow } from '../lib/videoPlanData'
-import VideoWeekCalendar from '../components/VideoWeekCalendar'
 import VideoActionMenu from '../components/VideoActionMenu'
 import UndoToast from '../components/UndoToast'
 import { useUndoToast } from '../lib/useUndoToast'
@@ -91,20 +91,10 @@ function escapeHTML(value: string) {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
 }
 
-function fmtMinutes(m: number) {
-  if (m <= 0) return '0dk'
-  const h = Math.floor(m / 60)
-  const r = Math.round(m % 60)
-  if (h > 0 && r > 0) return `${h}sa ${r}dk`
-  if (h > 0) return `${h}sa`
-  return `${r}dk`
-}
 
-const DESIGNS = [
-  { id: 'current', label: 'Mevcut' },
-  { id: 'focus', label: 'Yeni tasarım' },
-] as const
-type DesignChoice = typeof DESIGNS[number]['id']
+type PlanView = 'day' | 'week'
+const VIEW_KEY = 'video-plan-view'
+function savedView(): PlanView { try { return localStorage.getItem(VIEW_KEY) === 'week' ? 'week' : 'day' } catch { return 'day' } }
 
 /* ─────────────── Component ─────────────── */
 export default function VideoPlan() {
@@ -135,13 +125,9 @@ export default function VideoPlan() {
 
   /* selection */
   const [selectedResId, setSelectedResId] = useState<string | null>(null)
-  const [mobileResourcesOpen, setMobileResourcesOpen] = useState(false)
-  /* Design preview: three candidate layouts next to the current one, chosen with the switcher in the header. */
-  const [design, setDesignState] = useState<DesignChoice>(() => {
-    const value = new URLSearchParams(window.location.search).get('design') || (() => { try { return localStorage.getItem('video-plan-design') } catch { return null } })()
-    return DESIGNS.some(option => option.id === value) ? value as DesignChoice : 'current'
-  })
-  const setDesign = (value: DesignChoice) => { setDesignState(value); try { localStorage.setItem('video-plan-design', value) } catch { /* private mode */ } }
+  /* Günlük or Haftalık; remembered on this device. */
+  const [view, setViewState] = useState<PlanView>(savedView)
+  const setView = useCallback((value: PlanView) => { setViewState(value); try { localStorage.setItem(VIEW_KEY, value) } catch { /* private mode */ } }, [])
 
   /* calendar start */
   const [startDate, setStartDate] = useState(() => getMonday(new Date()))
@@ -726,10 +712,13 @@ export default function VideoPlan() {
   }
 
   const calendarRef = useRef<HTMLDivElement>(null)
+  /** Prints the whole week: the Günlük view switches to the weekly board just long enough to copy it. */
   const printPlan = () => {
-    if (calendarRef.current && !openVideoPlanPrint(calendarRef.current)) {
-      void Swal.fire('Sayfa açılamadı', 'Yazdırma görünümünü açmak için bu siteye açılır pencere izni verin.', 'info')
-    }
+    const previous = view
+    if (previous !== 'week') flushSync(() => setViewState('week'))
+    const opened = calendarRef.current ? openVideoPlanPrint(calendarRef.current) : true
+    if (previous !== 'week') flushSync(() => setViewState(previous))
+    if (!opened) void Swal.fire('Sayfa açılamadı', 'Yazdırma görünümünü açmak için bu siteye açılır pencere izni verin.', 'info')
   }
 
   const renderResourceEditor = (res: Resource) => editingRes?.id !== res.id ? null : (
@@ -785,7 +774,7 @@ export default function VideoPlan() {
           <p className="suite-eyebrow">VİDEO PROGRAMIN</p>
           <h1 className="text-lg font-semibold tracking-tight">Video planı</h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            {selectedResId ? <span className="text-slate-700 font-medium">Ders seçili — “Video ekle” bu dersi ekler. Seçimi kaldırmak için derse tekrar dokunun.</span> : design !== 'current' ? 'Satıra dokun: izleme penceresi · noktalar/+1: hızlı işaretle · ⋯: başka güne taşı, sırala, sil.' : 'Güne video eklemek için “Video ekle”ye, izlemeyi güncellemek için karta dokunun. Taşımak için ⋮⋮ tutamağını basılı tutup sürükleyin.'}
+            {selectedResId ? <span className="text-slate-700 font-medium">Ders seçili — “Video ekle” bu dersi ekler. Seçimi kaldırmak için derse tekrar dokunun.</span> : view === 'week' ? 'Karta dokun: izleme penceresi · noktalar/+1: hızlı işaretle · ⋮⋮ ile sürükleyip başka güne taşı.' : 'Satıra dokun: izleme penceresi · noktalar/+1: hızlı işaretle · ⋯: başka güne taşı, sırala, sil.'}
           </p>
         </div>
         <div className="video-plan-toolbar">
@@ -803,87 +792,8 @@ export default function VideoPlan() {
         </div>
       </div>
 
-      <div className="vd-switcher" role="group" aria-label="Tasarım önizlemesi">
-        <span>Tasarım önizleme</span>
-        {DESIGNS.map(option => <button key={option.id} type="button" aria-pressed={design === option.id} onClick={() => setDesign(option.id)}>{option.label}</button>)}
-      </div>
-
       {loadError && <div className="video-load-error" role="alert">{loadError}<button type="button" onClick={() => userId && void loadData(userId)}>Tekrar dene</button></div>}
-      {design === 'focus' && <FocusDesign {...designProps} />}
-      {/* MAIN */}
-      {design === 'current' && <div className="video-plan-columns flex flex-col min-[1440px]:flex-row gap-3 min-h-0">
-
-        {/* LEFT: Dersler */}
-        <div className={`video-resource-panel ${mobileResourcesOpen ? 'is-expanded' : ''} w-full min-[1440px]:w-64 flex flex-col shrink-0 min-[1440px]:min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-white`}>
-          <div className="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
-            <span className="video-resource-title text-[14px] font-semibold flex items-center gap-2">Dersler
-              <span className="text-[11px] text-slate-400 bg-slate-100 rounded-full px-1.5 py-0.5 font-semibold tabular-nums">{resources.length}</span>
-            </span>
-            <button type="button" className="video-resource-toggle" aria-expanded={mobileResourcesOpen} aria-controls="video-resource-list" onClick={() => setMobileResourcesOpen(value => !value)}><span>Dersler <b>{resources.length}</b></span>{selectedResId && <small>{cleanName(resources.find(resource => resource.id === selectedResId)?.name)}</small>}<ChevronDown size={14} /></button>
-            <button onClick={handleAddResourceToPlan} className="video-resource-add h-8 px-3 rounded-md bg-slate-900 text-white flex items-center gap-1 text-[13px] font-medium hover:bg-slate-700 transition-colors">
-              <Plus className="h-3 w-3" /> Ekle
-            </button>
-          </div>
-            {planItems.some(isPendingVideo) && <section className="video-resume" aria-label="Yarım kalan videolar"><h2>Kaldığın yerden</h2>{planItems.filter(isPendingVideo).map(item => {
-              const resource = allResources.find(resource => resource.id === item.resource_id)
-              return <button type="button" key={item.id} className="video-resume-item" onClick={event => { event.stopPropagation(); void handleProgressClick(item, resource) }}><span><strong>{cleanName(resource?.name) || 'Video'}</strong><small>{new Date(`${item.date}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} planı</small></span><b>{videoPartLabel(item)}</b></button>
-            })}</section>}
-          <div id="video-resource-list" className="video-resource-list flex-1 overflow-y-auto">
-
-            {resources.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 gap-2 text-slate-400">
-                <p className="text-xs">Henüz kaynak yok</p>
-                <p className="text-[11px] text-slate-300">Üstteki Ekle ile kaynak ekleyin</p>
-              </div>
-            ) : (
-              resources.map(res => {
-                const c = hashColor(res.subject_id)
-                const watched = watchedByResource.get(res.id) || 0
-                const total = res.total_videos || 0
-                const remaining = Math.max(0, total - watched)
-                const done = total > 0 && remaining === 0
-                const pct = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0
-                const sel = selectedResId === res.id
-
-                return (
-                  <div key={res.id} onClick={() => { setSelectedResId(sel ? null : res.id); setMobileResourcesOpen(false) }}
-                    className={`group px-3 py-2.5 border-b border-slate-100 last:border-b-0 cursor-pointer transition-colors ${sel ? 'bg-slate-900/5 shadow-[inset_2px_0_0_0_#0f172a]' : 'hover:bg-slate-50'}`}>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.dot }}></span>
-                      <span className="text-[14px] font-medium flex-1 min-w-0 leading-[18px] [overflow-wrap:break-word]" title={cleanName(res.name)}>{cleanName(res.name)}</span>
-                      <span onClick={e => e.stopPropagation()}><VideoActionMenu label={`${cleanName(res.name)} işlemleri`} actions={[
-                        { label: 'Düzenle', icon: <Settings size={15} />, onSelect: () => handleEditResource(res) },
-                        { label: 'Listeden gizle', icon: <EyeOff size={15} />, danger: true, onSelect: () => void handleHideResource(res) },
-                      ]} /></span>
-                    </div>
-                    {editingRes?.id === res.id ? renderResourceEditor(res) : (
-                      <>
-                        <div className="flex items-center justify-between text-[12px] text-slate-400 mt-1.5 ml-4">
-                          <span><span className="text-slate-600 font-medium tabular-nums">{watched}</span>/{total} video</span>
-                          {done ? <span className="text-emerald-600 font-medium">tamamlandı</span> : <span>kalan <span className="text-slate-600 font-medium tabular-nums">{remaining}</span> video · {fmtMinutes(remaining * (res.avg_video_duration || 0))}</span>}
-                        </div>
-                        <div className="h-[3px] rounded-full bg-slate-100 overflow-hidden mt-1.5 ml-4">
-                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: done ? '#059669' : c.dot }}></div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )
-              })
-            )}
-          </div>
-        </div>
-
-        <div ref={calendarRef} className="video-week-calendar">
-          <VideoWeekCalendar days={days} items={planItems} resources={allResources} color={hashColor}
-            selectedDay={selectedDay} onSelectDay={setSelectedDay} onAdd={date => void handleDayClick(date)}
-            onProgress={(item, resource) => void handleProgressClick(item, resource)}
-            onDelete={id => void handleDeleteItem(id)} onReorder={(item, direction) => void handleReorderItem(item, direction)}
-            onClear={date => void handleClearDay(date)} onShift={date => void handleShiftPlan(date)}
-            onMove={handleMoveItem} onCompleteDay={items => void handleMarkDayWatched(items)} onSwap={from => void handleSwapDays(from)}
-            onUnwatch={item => void handleUnwatch(item)} onUndoCompletion={item => void handleUndoCompletion(item)} onQuickWatch={(item, value) => void handleQuickWatch(item as VideoPlanItem, value)} />
-        </div>
-      </div>}
+      <FocusDesign {...designProps} view={view} onViewChange={setView} weekRef={calendarRef} />
       <UndoToast entry={undoToast.entry} busy={undoToast.busy} onUndo={() => void undoToast.run()} onDismiss={undoToast.dismiss} />
     </div>
   )

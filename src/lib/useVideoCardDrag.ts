@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import type { CalendarVideo } from '../components/VideoWeekCalendar'
+import type { CalendarVideo } from './videoWatch'
 
 interface DragItem { id: string; date: string; completion_week?: string | null }
 interface ActiveDrag<T> { item: T; pointer: number; element: HTMLElement; startX: number; startY: number; x: number; y: number; moved: boolean; touch: boolean; startedAt: number }

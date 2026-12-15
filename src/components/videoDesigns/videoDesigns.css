@@ -1,11 +1,7 @@
-/* ── Video planı yeni tasarım önizlemesi: günlük ve haftalık görünüm ── */
-.vd-switcher{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px;border:1px dashed #b9c8dc;border-radius:12px;background:#f7faff;font-size:12px}
-.vd-switcher>span{padding:0 8px;color:#62748b;font-weight:600}
-.vd-switcher button{min-height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#41566f;font-weight:600;cursor:pointer}
-.vd-switcher button:hover{background:#e9f0fa}
-.vd-switcher button[aria-pressed="true"]{background:#24354a;color:#fff}
+/* ── Video planı: günlük ve haftalık görünüm ── */
 
-.vd{--vd-ink:#24354a;--vd-muted:#62748b;--vd-line:#dfe6ef;--vd-green:#3c806a;--vd-blue:#4269a8;color:var(--vd-ink);display:flex;flex-direction:column;gap:12px;min-width:0}
+.vd,.vd-week{--vd-ink:#24354a;--vd-muted:#62748b;--vd-line:#dfe6ef;--vd-green:#3c806a;--vd-blue:#4269a8;color:var(--vd-ink)}
+.vd{display:flex;flex-direction:column;gap:12px;min-width:0}
 :where(.vd) button{font-family:inherit;color:inherit}
 .vd h2{margin:0;font-size:15px;font-weight:650}
 .vd-primary{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px;border:0;border-radius:8px;background:#24354a;color:#fff!important;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -28,12 +24,12 @@
 
 /* İzleme noktaları (tüm tasarımlar) */
 .vd-dots{display:inline-flex;align-items:center;flex-wrap:wrap;position:relative;z-index:2}
-.vd-dots button{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.vd-dots>:is(button,span){display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 .vd-dots-lg button{width:32px;height:32px}
-.vd-dots button i{display:block;width:13px;height:13px;border:1.5px solid #b7c6d9;border-radius:50%;background:#fff;transition:background .15s,border-color .15s,transform .15s}
+.vd-dots>:is(button,span) i{display:block;width:13px;height:13px;border:1.5px solid #b7c6d9;border-radius:50%;background:#fff;transition:background .15s,border-color .15s,transform .15s}
 .vd-dots-lg button i{width:18px;height:18px;border-width:2px}
 .vd-dots button:hover:not(:disabled) i{border-color:var(--vd-green);transform:scale(1.12)}
-.vd-dots button.is-on i{border-color:var(--vd-green);background:var(--vd-green)}
+.vd-dots>.is-on i{border-color:var(--vd-green);background:var(--vd-green)}
 .vd-dots button:focus-visible{outline:2px solid var(--vd-blue)}
 .vd-track{display:inline-flex;align-items:center;gap:8px;position:relative;z-index:2;font-size:12px;color:var(--vd-muted)}
 .vd-mini{display:block;width:72px;height:6px;border-radius:9px;background:#e8edf4;overflow:hidden}
@@ -190,4 +186,3 @@
   .vd-row-track{grid-column:1/-1}
   .vd-day-head{flex-wrap:wrap}
 }
-@media print{.vd-switcher{display:none}}

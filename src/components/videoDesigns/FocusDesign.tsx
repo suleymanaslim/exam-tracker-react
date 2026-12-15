@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import type { RefObject } from 'react'
 import { CalendarDays, CheckCheck, Columns3, Plus, PlayCircle } from 'lucide-react'
 import VideoActionMenu from '../VideoActionMenu'
 import { videoCardNames, videoWatchLabel } from '../../lib/videoPresentation'
@@ -10,18 +10,14 @@ import ResourceList from './ResourceList'
 import WeekBoard from './WeekBoard'
 
 type View = 'day' | 'week'
-const VIEW_KEY = 'video-plan-view'
-function savedView(): View { try { return localStorage.getItem(VIEW_KEY) === 'week' ? 'week' : 'day' } catch { return 'day' } }
 
 /** The selected day as the main surface (Günlük), or the whole week as seven columns (Haftalık), in one style. */
-export default function FocusDesign(props: VideoDesignProps) {
+export default function FocusDesign({ view, onViewChange: setView, weekRef, ...props }: VideoDesignProps & { view: View; onViewChange: (view: View) => void; weekRef: RefObject<HTMLDivElement | null> }) {
   const { days, items, resources, selectedDay, onSelectDay, color } = props
   const byId = useResourcesById(resources)
   const { week, total, remainingMinutes } = useWeek(days, items, byId)
   const day = week[selectedDay] || week[0]
   const pending = day.plans.some(item => !item.completion_week && !itemProgress(item).done)
-  const [view, setViewState] = useState<View>(savedView)
-  const setView = (value: View) => { setViewState(value); try { localStorage.setItem(VIEW_KEY, value) } catch { /* private mode */ } }
 
   return <div className="vd vd-focus">
     <section className="vd-focus-summary" aria-label="Haftanın özeti">
@@ -36,13 +32,13 @@ export default function FocusDesign(props: VideoDesignProps) {
     </section>
 
     {view === 'week' && <>
-      <WeekBoard props={props} week={week} byId={byId} onOpenDay={index => { onSelectDay(index); setView('day') }} />
+      <WeekBoard boardRef={weekRef} props={props} week={week} byId={byId} onOpenDay={index => { onSelectDay(index); setView('day') }} />
       <ResourceList {...props} title="Dersler" layout="grid" />
     </>}
     {view === 'day' && <>
 
     <nav className="vd-strip" aria-label="Hafta günleri">
-      {week.map(value => <button key={value.key} type="button" aria-pressed={value.index === selectedDay} aria-current={value.isToday ? 'date' : undefined}
+      {week.map(value => <button key={value.key} type="button" aria-label={`${LONG_DAYS[value.index]} ${value.date.getDate()}`} aria-pressed={value.index === selectedDay} aria-current={value.isToday ? 'date' : undefined}
         className={`${value.isToday ? 'is-today' : ''} ${value.count && value.watched >= value.count ? 'is-done' : ''}`} onClick={() => onSelectDay(value.index)}>
         <span>{SHORT_DAYS[value.index]}</span><strong>{value.date.getDate()}</strong>
         <i aria-hidden="true"><em style={{ width: value.count ? `${value.watched / value.count * 100}%` : 0 }} /></i>
@@ -68,7 +64,7 @@ export default function FocusDesign(props: VideoDesignProps) {
             const palette = color(resource?.subject_id || item.resource_id)
             const progress = itemProgress(item)
             return <li key={item.id} data-video-id={item.id} className={`vd-row ${progress.done ? 'is-done' : ''} ${item.completion_week ? 'is-locked' : ''}`} style={{ ['--vd-accent' as string]: palette.dot }}>
-              <button type="button" className="vd-row-open" disabled={!!item.completion_week || !resource} aria-label={`${resource?.name || names.label} izleme ilerlemesi`} onClick={() => props.onProgress(item, resource)} />
+              <button type="button" className="vd-row-open" disabled={!!item.completion_week || !resource} aria-label={item.completion_week ? 'Pazartesiye kaydedilen 1 video' : `${resource?.name || names.label} izleme ilerlemesi`} onClick={() => props.onProgress(item, resource)} />
               <div className="vd-row-text"><strong style={{ color: palette.text }}>{names.label}</strong>{names.resource && <span>{names.resource}</span>}</div>
               <div className="vd-row-meta"><b>{item.video_count} video</b><span>{minutes(item.video_count * (resource?.avg_video_duration || 0))}</span><small>{videoWatchLabel(item)}</small></div>
               <div className="vd-row-track"><WatchTrack item={item} name={names.label} onQuickWatch={props.onQuickWatch} disabled={!resource} size="lg" max={8} /></div>

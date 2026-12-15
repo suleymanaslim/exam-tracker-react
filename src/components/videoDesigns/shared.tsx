@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeftRight, ArrowRightLeft, ArrowUp, Check, RotateCcw, SkipForward, Trash2, Undo2 } from 'lucide-react'
 import { isSplitVideo, videoDisplayDate, watchedVideos } from '../../lib/videoWatch'
-import type { CalendarVideo } from '../VideoWeekCalendar'
+import type { CalendarVideo } from '../../lib/videoWatch'
 
 export type { CalendarVideo }
 export interface DesignResource { id: string; name: string; subject_id: string; subject_name?: string; avg_video_duration: number; resource_type: string; total_videos: number }

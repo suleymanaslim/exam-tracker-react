@@ -43,3 +43,6 @@ export function remainingVideoMinutes(item: Pick<VideoWatchState, 'video_count' 
   const total = item.watch_parts_total!
   return Math.round(perVideo * (total - Math.min(total, item.watch_parts_done || 0)) / total)
 }
+
+/** A planned video as the plan views use it. */
+export interface CalendarVideo extends VideoWatchState { resource_id: string; sort_order?: number }
