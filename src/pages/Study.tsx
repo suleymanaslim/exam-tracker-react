@@ -19,6 +19,8 @@ import { localDayKey } from '../lib/statsPeriod'
 import { fetchQuestionPlans, questionPlanError } from '../lib/questionPlanData'
 import { openQuestionPlans, isQuestionBacklog } from '../lib/questionPlan'
 import type { QuestionPlan as QuestionTask } from '../lib/questionPlan'
+import { QuestionSessionHeader, QuestionTally } from '../components/study/QuestionSession'
+import { readTally, clearTally, type Tally } from '../lib/questionTally'
 import { questionCompletionOptions, readQuestionAnswers, lockQuestionInputs } from '../lib/questionDialogs'
 import { timerSaveError, timerSaveWasRejected } from '../lib/timerSaveError'
 import { sessionCompletionDialog } from '../lib/sessionCompletionDialog'
@@ -62,6 +64,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
 
   // Manuel Oturum Modal State
   const [showManualModal, setShowManualModal] = useState(false)
+  const [sessionTally, setSessionTally] = useState<Tally>({ correct: 0, wrong: 0 })
   const [taskSheetOpen, setTaskSheetOpen] = useState(false)
   const [manualExamId, setManualExamId] = useState('')
   const [manualSubjectId, setManualSubjectId] = useState('')
@@ -84,6 +87,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     ownerId,
     recovery,
     questionPlanId,
+    sessionId,
     isFinishing,
     startQuestions,
     returnToStudy,
@@ -245,6 +249,7 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     }
     const state = useTimerStore.getState()
     if (state.ownerId !== current.ownerId || state.sessionId !== current.sessionId) return
+    clearTally(current.sessionId)
     resetTimer(isCountUp(mode) ? 0 : storedFocusSeconds || focusSeconds)
   }
 
@@ -265,9 +270,10 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
       if (!session) return
       if (session.durationMinutes <= 0) { void Swal.fire('Henüz süre yok', 'En az bir saniye çalıştıktan sonra kaydedebilirsin.', 'info'); if (wasRunning) current.startTimer(); return }
       useTimerStore.setState({ isFinishing: true })
+      const tally = readTally(session.id)
       let saveUncertain = false
       const result = await Swal.fire(sessionCompletionDialog({
-        ...questionCompletionOptions('', undefined, undefined, false, session.questionTarget, { boundNote: session.questionPlanNote, ownerId: session.ownerId, subjectId: session.subjectId }), title: 'Kaç soru çözdün?',
+        ...questionCompletionOptions(tally.correct + tally.wrong ? String(tally.correct + tally.wrong) : '', tally.correct + tally.wrong ? tally.correct : undefined, tally.correct + tally.wrong ? tally.wrong : undefined, false, session.questionTarget, { boundNote: session.questionPlanNote, ownerId: session.ownerId, subjectId: session.subjectId }), title: 'Kaç soru çözdün?',
         width: 420,
         showLoaderOnConfirm: true,
         preConfirm: async value => {
@@ -295,9 +301,10 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
       if (state.ownerId !== session.ownerId || state.sessionId !== session.id) return
       useTimerStore.setState({ isFinishing: false })
       if (result.isConfirmed) {
+        clearTally(session.id)
         state.resetTimer(0)
         void Swal.fire({ title: `${result.value.solvedQuestions} soru kaydedildi`, icon: 'success', width: 380, customClass: { popup: 'study-save-dialog' }, timer: 1500, showConfirmButton: false })
-      } else if (result.isDenied) state.resetTimer(0)
+      } else if (result.isDenied) { clearTally(session.id); state.resetTimer(0) }
       else if (result.dismiss === Swal.DismissReason.cancel) {
         if (state.recovery) state.continueRecovery()
         else state.startTimer()
@@ -570,7 +577,9 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
             onExam={id => { setSelExam(id); setSelSubject(''); setSelResource(''); setSelectedTaskId(null) }}
             onSubject={id => { setSelSubject(id); setSelResource(''); setSelectedTaskId(null); rememberSubject(id) }}
             onResource={setSelResource} onBlocks={setPomodoroCount} onSetting={(key, value) => setSettings(current => ({ ...current, [key]: value }))} />}
-          <FocusTimer subject={selectedSubject?.name || ''} playlist={activePlaylistURL} seconds={secondsLeft} countUp={isCountUp(mode)} isBreak={isBreak} active={isTimerActive} running={isRunning} detail={timerDetail} videoCount={selectedVideoCount} progress={progress}>
+          <FocusTimer header={mode === 'questions' && (isTimerActive || selSubject) ? <QuestionSessionHeader note={activeQuestion?.note || null} solved={activeQuestion?.solved_questions ?? null} target={activeQuestion?.target_questions ?? null} period={activeQuestion?.period || null} session={isTimerActive ? sessionTally.correct + sessionTally.wrong : 0} /> : undefined}
+            aside={mode === 'questions' && isTimerActive && sessionId ? <QuestionTally key={sessionId} sessionId={sessionId} disabled={isFinishing} onChange={setSessionTally} /> : undefined}
+            subject={selectedSubject?.name || ''} playlist={activePlaylistURL} seconds={secondsLeft} countUp={isCountUp(mode)} isBreak={isBreak} active={isTimerActive} running={isRunning} detail={timerDetail} videoCount={selectedVideoCount} progress={progress}>
             <TimerControls running={isRunning} started={!!startedAt} isBreak={isBreak} saving={isFinishing}
               disabled={(!isTimerActive && (pomodoro.loading || pomodoro.saving)) || !!mockActive || !selSubject || !userId || ownerId !== userId || !!recovery || isFinishing || (mode === 'questions' && !!questionError)}
               onToggle={toggleTimer} onFinish={() => void endEarly()} onReset={() => void handleReset()} onSkipBreak={skipBreak} />

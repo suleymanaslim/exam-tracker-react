@@ -59,6 +59,7 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 - Hızlı hedef seçenekleri (10, 15, 20, 30, 45), **Önceki haftayı kopyala** (hedef ve notlar kopyalanır, çözümler kopyalanmaz).
 - Hedefler sürüklenerek veya klavyeyle başka güne taşınır; “Kopyala” ile başka güne yeni hedef eklenir.
 - Çözüm kaydı oluşan hedefin konusu geçmişi korumak için değiştirilemez. Önceki haftalardan kalan hedefler ayrı grupta tutulur.
+- **Soru çözümü ekranı** (Çalışma → Soru çöz): sayacın üstünde konu notu ve hedef çubuğu (“19 / 40 soru · 21 kaldı · bu oturum +7”); altında çözdükçe dokunulan **Doğru / Yanlış** sayacı (− ile geri alınır, sayfa yenilense de kalır). “Bitir ve kaydet” penceresine bu sayılar hazır gelir.
 - **Soru giriş penceresi** (Çalışma alanındaki “Kaç soru çözdün?”, Soru planı ve Geçmiş ortak): büyük sayı alanı ve −/+ düğmeleri, hedefe göre hazır sayılar, her zaman görünen renkli Doğru/Yanlış alanları; altta canlı çubuk “Hedef 40 · 10 kaldı · %80 isabet” gösterir. Doğru/yanlış girilince toplam otomatik hesaplanır.
 
 ### Denemeler
