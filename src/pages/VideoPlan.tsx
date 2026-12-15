@@ -787,7 +787,7 @@ export default function VideoPlan() {
                     className={`group px-3 py-2.5 border-b border-slate-100 last:border-b-0 cursor-pointer transition-colors ${sel ? 'bg-slate-900/5 shadow-[inset_2px_0_0_0_#0f172a]' : 'hover:bg-slate-50'}`}>
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.dot }}></span>
-                      <span className="text-[14px] font-medium truncate flex-1">{cleanName(res.name)}</span>
+                      <span className="text-[14px] font-medium flex-1 min-w-0 leading-[18px] [overflow-wrap:break-word]" title={cleanName(res.name)}>{cleanName(res.name)}</span>
                       <span onClick={e => e.stopPropagation()}><VideoActionMenu label={`${cleanName(res.name)} işlemleri`} actions={[
                         { label: 'Düzenle', icon: <Settings size={15} />, onSelect: () => handleEditResource(res) },
                         { label: 'Listeden gizle', icon: <EyeOff size={15} />, danger: true, onSelect: () => void handleHideResource(res) },

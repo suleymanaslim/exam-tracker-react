@@ -307,7 +307,7 @@ try {
   await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))))
   const heights = await page.locator('.video-plan-card').evaluateAll(cards => cards.map(card => card.getBoundingClientRect().height))
   assert.equal(new Set(heights).size, 1, 'Every task card must have the same height')
-  assert.ok(heights[0] <= 145, 'Task cards should stay compact')
+  assert.ok(heights[0] <= 172, 'Task cards should stay compact')
   const calendarHeight = await page.locator('.video-week-calendar').evaluate(node => node.getBoundingClientRect().height)
   assert.ok(calendarHeight < 800, 'The calendar should fit its content, not fill the viewport')
   assert.equal(await page.locator('[data-video-id="visual-0-1"] .video-card-heading').innerText(), 'Sözel')

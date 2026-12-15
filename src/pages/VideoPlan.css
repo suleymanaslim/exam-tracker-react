@@ -34,7 +34,7 @@
 .video-day-tools .video-menu-trigger{width:24px;height:24px;min-height:24px;color:#8b9ab0}
 .video-day-body{padding:9px 7px 8px;min-height:62px;box-sizing:border-box}
 .video-day-cards{display:flex;flex-direction:column;gap:8px}
-.video-plan-card{position:relative;display:flex;flex-direction:column;gap:4px;height:142px;box-sizing:border-box;padding:8px;border:1px solid #dfe6ef;border-radius:11px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.video-plan-card{--video-card-bg:#fff;position:relative;display:flex;flex-direction:column;gap:2px;height:150px;box-sizing:border-box;padding:8px;border:1px solid #dfe6ef;border-radius:11px;background:#fff;transition:border-color .15s,box-shadow .15s}
 .video-plan-card:hover{border-color:#a4b8d3;box-shadow:0 2px 7px #24354a08}
 .video-plan-card:has(.video-card-open:focus-visible){outline:2px solid #4269a8;outline-offset:2px}
 .video-plan-card.is-done{border-color:#cee6dc;background:#fcfefd}
@@ -44,10 +44,10 @@
 .video-card-heading h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;margin:0;font-size:13px;font-weight:600;line-height:16px;overflow-wrap:break-word;padding-top:2px}
 .video-card-heading h3 i{display:inline-block;vertical-align:middle;width:5px;height:5px;margin-right:5px;margin-bottom:2px;border-radius:50%}
 .video-card-heading .video-action-control{z-index:2;pointer-events:auto;flex-shrink:0;margin:-3px -4px 0 0}
-.video-card-source{flex:1;min-height:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:#62748b;font-size:12px;line-height:14px;overflow-wrap:anywhere;pointer-events:none}
-.video-card-numbers{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-height:20px;color:#71849d;font-size:11px;line-height:18px;font-variant-numeric:tabular-nums;pointer-events:none}
+.video-card-source{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:#62748b;font-size:12px;line-height:14px;overflow-wrap:break-word;hyphens:auto;pointer-events:none}
+.video-card-numbers{margin-top:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-height:20px;color:#71849d;font-size:11px;line-height:18px;font-variant-numeric:tabular-nums;pointer-events:none}
 .video-card-numbers strong{color:#344b68;font-size:14px;font-weight:600}
-.video-card-status{display:flex;align-items:center;gap:4px;height:18px;color:#71849d;font-size:11px;line-height:1.3;white-space:nowrap;pointer-events:none}
+.video-card-status{display:flex;align-items:center;gap:4px;height:16px;color:#71849d;font-size:11px;line-height:1.3;white-space:nowrap;pointer-events:none}
 .is-done .video-card-status{color:#3c806a}
 .video-card-progress{height:2px;flex-shrink:0;overflow:hidden;border-radius:2px;background:#f0f3f7;pointer-events:none}
 .video-card-progress i{display:block;height:100%;border-radius:inherit;background:#87b7a6}
@@ -96,7 +96,7 @@
   .video-day-tools{top:12px;right:10px}
   .video-day-tools .video-menu-trigger{height:36px;width:36px}
   .video-day-body{padding:10px}
-  .video-plan-card{height:146px;padding:9px 12px}
+  .video-plan-card{height:156px;padding:9px 12px}
   .video-card-heading h3{font-size:14px;line-height:18px}
   .video-card-source{font-size:13px;line-height:16px}
   .video-card-numbers strong{font-size:16px}
@@ -137,20 +137,23 @@
 .video-resource-list .video-menu-trigger{width:32px;height:32px;min-height:32px;margin:-6px -6px -6px 0}
 @media(pointer:coarse){.video-resource-list .video-menu-trigger{width:40px;height:40px;min-height:40px}.video-resource-add{min-height:40px}}
 @media(pointer:coarse){.video-card-drag-handle{width:36px;height:36px;right:36px;top:0}}
-/* Laptops: narrower day columns, so the drag handle and menu get their own top row and the title uses the full card width. */
-@media(min-width:1024px) and (max-width:1439px){
-  .video-plan-card{height:150px}
-  .video-card-heading{display:block;min-height:0;padding-top:22px}
+/* Mouse users: the drag handle and menu stay hidden until the card is hovered or focused, so long course names use the full card width. Touch screens keep them visible. */
+@media(hover:hover) and (pointer:fine){
+  .video-card-heading{display:block;min-height:0}
   .video-plan-card:not(.is-locked) .video-card-heading h3{padding-right:0}
   .video-card-heading .video-action-control{position:absolute;top:3px;right:4px;margin:0}
   .video-card-drag-handle{right:34px}
-  .video-card-source{-webkit-line-clamp:1}
+  .video-card-drag-handle,.video-card-heading .video-action-control{opacity:0;transition:opacity .15s}
+  .video-card-drag-handle:not(:hover),.video-card-heading .video-menu-trigger:not(:hover){background:var(--video-card-bg)}
+  .video-plan-card:hover .video-card-drag-handle,.video-plan-card:hover .video-card-heading .video-action-control,
+  .video-plan-card:focus-within .video-card-drag-handle,.video-plan-card:focus-within .video-card-heading .video-action-control,
+  .video-plan-card:has([aria-expanded="true"]) .video-card-heading .video-action-control{opacity:1}
 }
 
 /* ── İzleme: kartta tek dokunuşla işaretleme, durumlar ve gün ilerlemesi ── */
-.video-plan-card.is-done{border-color:#bfe0d2;background:#f3faf6}
+.video-plan-card.is-done{--video-card-bg:#f3faf6;border-color:#bfe0d2;background:#f3faf6}
 .video-plan-card.is-done .video-card-numbers strong{color:#2f6f59}
-.video-plan-card.is-locked{border-style:dashed;border-color:#c9d9cf;background:#f7faf8}
+.video-plan-card.is-locked{--video-card-bg:#f7faf8;border-style:dashed;border-color:#c9d9cf;background:#f7faf8}
 .video-card-track{display:flex;align-items:center;gap:6px;height:22px;flex-shrink:0;position:relative;z-index:2}
 .video-card-dots{display:flex;align-items:center;margin-left:-4px}
 .video-card-dots button{display:flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer;border-radius:50%}
