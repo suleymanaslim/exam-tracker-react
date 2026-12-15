@@ -79,6 +79,11 @@ try {
           if (index >= 0) videos[index] = next; else videos.push(next) }
         data = rows.map(row => videos.find(item => item.id === row.id))
       }
+      else if (method === 'PATCH' && 'watched_count' in payload) {
+        const item = videos.find(item => item.id === url.searchParams.get('id').slice(3))
+        assert.equal(url.searchParams.get('user_id'), `eq.${uid}`)
+        Object.assign(item, payload); data = item
+      }
       else if (method === 'PATCH') {
         moveRequests++
         if (failMove) { failMove = false; await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: '503', message: 'fixture failure' }) }); return }
@@ -197,7 +202,17 @@ try {
   await cdp.detach()
   console.log('Card move: failed save preserved, mouse drag, keyboard and touch day drop passed')
   await page.setViewportSize({ width: 768, height: 1024 })
+  // One tap on a card dot saves at once and can be undone.
+  await card('multi').getByRole('button', { name: /2\/3 video izlendi$/ }).click()
+  await page.getByText('2/3 video izlendi', { exact: true }).waitFor()
+  await page.waitForFunction(() => document.querySelector('[data-video-id="multi"] .video-card-status')?.textContent === '2 video izlendi')
+  assert.equal(videos[1].watched_count, 2)
+  await page.getByRole('button', { name: 'Geri al', exact: true }).click()
+  await page.waitForFunction(() => document.querySelector('[data-video-id="multi"] .video-card-status')?.textContent === 'Planlandı')
+  assert.equal(videos[1].watched_count, 0)
+  console.log('Quick watch dot and undo passed')
   await page.getByRole('button', { name: 'Dil dersleri izleme ilerlemesi', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Parça parça', exact: true }).click()
   await page.getByRole('button', { name: '2 parçadan 1 tamamlandı', exact: true }).click()
   await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await page.getByText('İlerleme kaydedilemedi. Lütfen tekrar deneyin.', { exact: true }).waitFor()

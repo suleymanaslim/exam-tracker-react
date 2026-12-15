@@ -79,6 +79,7 @@ function getMonday(d: Date) {
 }
 
 const LONG_DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar']
+function htmlEscape(value: string) { return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!) }
 function dayLabel(dateStr: string) {
   const date = new Date(`${dateStr}T12:00:00`)
   return `${LONG_DAYS[(date.getDay() + 6) % 7]} ${date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}`
@@ -406,41 +407,71 @@ export default function VideoPlan() {
     const owner = userId
     const split = isSplitVideo(item)
     const total = split ? item.watch_parts_total! : 2
+    const single = item.video_count === 1
     let choice: { watched: number } | { total: number; done: number } = split
       ? { total, done: item.watch_parts_done || 0 } : { watched: watchedVideos(item) }
+    const perVideo = res.avg_video_duration || 0
+    const subject = res.subject_name || 'Video'
+    const date = new Date(`${item.date}T12:00:00`).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short' })
+    const countButtons = Array.from({ length: item.video_count + 1 }, (_, number) => `<button type="button" class="vw-choice" data-count="${number}" aria-label="${number === 0 ? 'Hiç izlenmedi' : `${number} video izlendi`}">${number}</button>`).join('')
     const result = await Swal.fire<VideoPlanItem>({
-      titleText: 'İzleme ilerlemesi',
-      html: `<div class="video-number-grid" role="group" aria-label="İzlenen video sayısı">${Array.from({ length: item.video_count }, (_, index) => index + 1).map(number => `<button type="button" class="video-number-button" data-count="${number}" aria-label="${number} video izlendi" aria-pressed="${number === watchedVideos(item)}">${number}</button>`).join('')}</div><button type="button" class="video-number-reset" data-count="0">İzlenmedi · sıfırla</button>`
-        + (item.video_count === 1 ? `<section class="video-parts-dialog"><label>Uzun videoyu parçalı izle<select id="video-parts-total" aria-label="Video parça sayısı">${[2, 3, 4].map(parts => `<option value="${parts}" ${parts === total ? 'selected' : ''}>${parts} parça</option>`).join('')}</select></label><div id="video-parts-options" class="video-parts-options" role="group" aria-label="Tamamlanan parçalar"></div><p>Parçalar saklanır. Tamamı bittiğinde bu haftanın pazartesisine 1 video kaydedilir.</p></section>` : ''),
-      showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç',
+      titleText: subject,
+      html: `<p class="vw-sub">${htmlEscape(res.name)}<span>${date}${perVideo ? ` · video başı ${perVideo} dk` : ''}</span></p>`
+        + (single
+          ? `<p class="vw-question">Bu videoyu izledin mi?</p><div class="vw-modes" role="group" aria-label="İzleme durumu"><button type="button" class="vw-choice" data-mode="none">İzlemedim</button><button type="button" class="vw-choice" data-mode="parts">Parça parça</button><button type="button" class="vw-choice" data-mode="done">İzledim</button></div>`
+            + `<section class="video-parts-dialog vw-parts" hidden><div class="vw-parts-row"><span>Kaç parçada izliyorsun?</span><div class="vw-part-totals" role="group" aria-label="Video parça sayısı">${[2, 3, 4].map(parts => `<button type="button" class="vw-chip" data-total="${parts}">${parts} parça</button>`).join('')}</div></div><p class="vw-question">Kaç parçası bitti?</p><div id="video-parts-options" class="video-parts-options" role="group" aria-label="Tamamlanan parçalar"></div><p class="vw-note">Parçalar saklanır. Tamamı bitince bu haftanın pazartesisine 1 video kaydedilir.</p></section>`
+          : `<p class="vw-question">Kaç video izledin?</p><div class="vw-counts" role="group" aria-label="İzlenen video sayısı">${countButtons}</div>`)
+        + '<p class="vw-summary" aria-live="polite"></p>',
+      customClass: { popup: 'vw-popup' },
+      showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç', confirmButtonColor: '#4269a8', reverseButtons: false,
       showLoaderOnConfirm: true, allowOutsideClick: () => !Swal.isLoading(), allowEscapeKey: () => !Swal.isLoading(),
       didOpen: () => {
         const popup = Swal.getPopup()!
+        const parts = popup.querySelector<HTMLElement>('.vw-parts')
+        const summary = popup.querySelector<HTMLElement>('.vw-summary')
+        const finishedChoice = () => 'total' in choice ? choice.done === choice.total : choice.watched >= item.video_count
         const sync = () => {
           popup.querySelectorAll<HTMLButtonElement>('[data-count]').forEach(button => button.setAttribute('aria-pressed', String('watched' in choice && Number(button.dataset.count) === choice.watched)))
           popup.querySelectorAll<HTMLButtonElement>('[data-part]').forEach(button => button.setAttribute('aria-pressed', String('done' in choice && Number(button.dataset.part) === choice.done)))
+          popup.querySelectorAll<HTMLButtonElement>('[data-total]').forEach(button => button.setAttribute('aria-pressed', String('total' in choice && Number(button.dataset.total) === choice.total)))
+          const current = single ? (parts && !parts.hidden ? 'parts' : finishedChoice() ? 'done' : 'none') : null
+          popup.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === current)))
+          if (!summary) return
+          if ('total' in choice) {
+            const left = Math.round(perVideo * (choice.total - choice.done) / choice.total)
+            summary.textContent = choice.done === choice.total ? 'Tamamı bitti · pazartesiye 1 video kaydedilecek' : `${choice.done}/${choice.total} parça bitti${perVideo ? ` · yaklaşık ${left} dk kaldı` : ''}`
+          } else {
+            const left = (item.video_count - choice.watched) * perVideo
+            summary.textContent = choice.watched >= item.video_count ? `Tamamı izlendi${single ? '' : ` · ${item.video_count} video`}` : `${choice.watched}/${item.video_count} video izlendi${perVideo ? ` · ${left} dk kaldı` : ''}`
+          }
+          summary.classList.toggle('is-done', finishedChoice())
         }
-        const renderParts = (parts: number) => {
+        const renderParts = (count: number) => {
           const container = popup.querySelector('#video-parts-options')
           if (!container) return
           container.replaceChildren()
-          for (let done = 0; done <= parts; done++) {
+          for (let done = 0; done <= count; done++) {
             const button = document.createElement('button')
-            button.type = 'button'; button.className = 'video-part-button'; button.dataset.part = String(done)
-            button.textContent = done === parts ? 'Tamamı' : `${done}/${parts}`
-            button.setAttribute('aria-label', `${parts} parçadan ${done} tamamlandı`)
-            button.addEventListener('click', () => { choice = { total: parts, done }; sync() })
+            button.type = 'button'; button.className = 'video-part-button vw-choice'; button.dataset.part = String(done)
+            button.textContent = done === count ? 'Tamamı' : `${done}/${count}`
+            button.setAttribute('aria-label', `${count} parçadan ${done} tamamlandı`)
+            button.addEventListener('click', () => { choice = { total: count, done }; sync() })
             container.append(button)
           }
           sync()
         }
-        popup.querySelectorAll<HTMLButtonElement>('[data-count]').forEach(button => button.addEventListener('click', () => {
-          const watched = Number(button.dataset.count)
+        const showParts = (open: boolean) => { if (parts) { parts.hidden = !open; parts.dataset.open = open ? '1' : '' } }
+        popup.querySelectorAll<HTMLButtonElement>('[data-count]').forEach(button => button.addEventListener('click', () => { choice = { watched: Number(button.dataset.count) }; sync() }))
+        popup.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(button => button.addEventListener('click', () => {
           const selectedTotal = 'total' in choice ? choice.total : total
-          choice = split || 'total' in choice ? { total: selectedTotal, done: watched ? selectedTotal : 0 } : { watched }; sync()
+          if (button.dataset.mode === 'parts') { showParts(true); if (!('total' in choice)) choice = { total: selectedTotal, done: 0 }; renderParts(choice.total); return }
+          showParts(false)
+          const finished = button.dataset.mode === 'done'
+          choice = split ? { total: selectedTotal, done: finished ? selectedTotal : 0 } : { watched: finished ? 1 : 0 }
+          sync()
         }))
-        const select = popup.querySelector<HTMLSelectElement>('#video-parts-total')
-        select?.addEventListener('change', () => { const parts = Number(select.value); choice = { total: parts, done: 0 }; renderParts(parts) })
+        popup.querySelectorAll<HTMLButtonElement>('[data-total]').forEach(button => button.addEventListener('click', () => { const count = Number(button.dataset.total); choice = { total: count, done: 0 }; renderParts(count) }))
+        showParts(split && (item.watch_parts_done || 0) < total)
         renderParts(total); sync()
       },
       preConfirm: async () => {
@@ -499,6 +530,39 @@ export default function VideoPlan() {
     const saved = response.data as VideoPlanItem
     setPlanItems(prev => prev.map(current => current.id === saved.id ? saved : current))
     offerUndo(owner, 'İzlenmedi olarak işaretlendi', [item])
+  }
+
+  // Latest tap wins: a slower earlier response never overwrites a newer choice on the same card.
+  const quickWatchSeq = useRef(new Map<string, number>())
+  const handleQuickWatch = async (item: VideoPlanItem, value: number) => {
+    if (!userId || item.completion_week) return
+    const owner = userId
+    const split = isSplitVideo(item)
+    const units = split ? item.watch_parts_total! : item.video_count
+    const next = Math.max(0, Math.min(units, value))
+    if (split && next === units) {
+      const confirm = await Swal.fire({ title: 'Video tamamlandı mı?', text: 'Son parçayı işaretliyorsun. Video bu haftanın pazartesisine 1 izlenen video olarak kaydedilir ve kilitlenir.', icon: 'question', showCancelButton: true, confirmButtonText: 'Tamamlandı', cancelButtonText: 'Vazgeç', confirmButtonColor: '#4269a8' })
+      if (!confirm.isConfirmed || ownerRef.current !== owner) return
+    }
+    const seq = (quickWatchSeq.current.get(item.id) || 0) + 1
+    quickWatchSeq.current.set(item.id, seq)
+    const optimistic: VideoPlanItem = split ? { ...item, watch_parts_done: next } : { ...item, watched_count: next, is_completed: next >= item.video_count }
+    if (!(split && next === units)) setPlanItems(prev => prev.map(current => current.id === item.id ? optimistic : current))
+    const response = split
+      ? await supabase.rpc('set_video_watch_parts', { p_item_id: item.id, p_total: units, p_done: next }).single()
+      : await supabase.from('video_plan_items').update({ watched_count: next, is_completed: next >= item.video_count }).eq('id', item.id).eq('user_id', owner).select().single()
+    if (ownerRef.current !== owner || quickWatchSeq.current.get(item.id) !== seq) return
+    if (response.error || !response.data) {
+      setPlanItems(prev => prev.map(current => current.id === item.id ? item : current))
+      void Swal.fire({ icon: 'error', title: 'Kaydedilemedi', text: 'İzleme durumu kaydedilemedi. Tekrar deneyin.', confirmButtonColor: '#4269a8' })
+      return
+    }
+    const saved = response.data as VideoPlanItem
+    setPlanItems(prev => prev.map(current => current.id === saved.id ? saved : current))
+    const message = saved.completion_week ? '1 video bu haftanın pazartesisine kaydedildi'
+      : split ? `${next}/${units} parça işaretlendi` : next >= item.video_count ? `${item.video_count} video izlendi` : `${next}/${item.video_count} video izlendi`
+    if (!saved.completion_week) offerUndo(owner, message, [item])
+    else undoToast.offer(message, async () => { await handleUndoCompletion(saved); return true })
   }
 
   const handleUndoCompletion = async (item: VideoPlanItem) => {
@@ -767,7 +831,7 @@ export default function VideoPlan() {
             onDelete={id => void handleDeleteItem(id)} onReorder={(item, direction) => void handleReorderItem(item, direction)}
             onClear={date => void handleClearDay(date)} onShift={date => void handleShiftPlan(date)}
             onMove={handleMoveItem} onCompleteDay={items => void handleMarkDayWatched(items)} onSwap={from => void handleSwapDays(from)}
-            onUnwatch={item => void handleUnwatch(item)} onUndoCompletion={item => void handleUndoCompletion(item)} />
+            onUnwatch={item => void handleUnwatch(item)} onUndoCompletion={item => void handleUndoCompletion(item)} onQuickWatch={(item, value) => void handleQuickWatch(item as VideoPlanItem, value)} />
         </div>
       </div>
       <UndoToast entry={undoToast.entry} busy={undoToast.busy} onUndo={() => void undoToast.run()} onDismiss={undoToast.dismiss} />

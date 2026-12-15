@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowLeftRight, ArrowUp, Check, GripVertical, Plus, RotateCcw, SkipForward, Trash2, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, ArrowUp, Check, CheckCheck, GripVertical, Lock, Plus, RotateCcw, SkipForward, Trash2, Undo2 } from 'lucide-react'
 import { useVideoCardDrag } from '../lib/useVideoCardDrag'
 import VideoActionMenu from './VideoActionMenu'
 import { isSplitVideo, videoDisplayDate, watchedVideos } from '../lib/videoWatch'
@@ -23,7 +23,10 @@ interface Props {
   onSwap: (from: string) => void
   onUnwatch: (item: CalendarVideo) => void
   onUndoCompletion: (item: CalendarVideo) => void
+  /** One-tap progress: watched videos, or finished parts for a split video. */
+  onQuickWatch: (item: CalendarVideo, value: number) => void
 }
+const MAX_DOTS = 6
 const shortDays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 const longDays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar']
 function dayKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
@@ -32,7 +35,7 @@ function minutes(value: number) {
   return hours ? `${hours} sa${rest ? ` ${rest} dk` : ''}` : `${rest} dk`
 }
 
-export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, items, resources, color, onAdd, onProgress, onDelete, onReorder, onClear, onShift, onCompleteDay, onSwap, onMove, onUnwatch, onUndoCompletion }: Props) {
+export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, items, resources, color, onAdd, onProgress, onDelete, onReorder, onClear, onShift, onCompleteDay, onSwap, onMove, onUnwatch, onUndoCompletion, onQuickWatch }: Props) {
   const [today] = useState(() => dayKey(new Date()))
   const resourcesById = useMemo(() => new Map(resources.map(resource => [resource.id, resource])), [resources])
   const week = useMemo(() => days.map(date => {
@@ -62,6 +65,8 @@ export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, item
             <span className="video-day-name">{shortDays[index]}</span>
             <div className="video-day-date"><strong>{day.date.getDate()}</strong>{day.key === today && <span>Bugün</span>}</div>
             <p>{day.count ? `${day.count} video · ${minutes(day.minutes)}` : 'Plan yok'}</p>
+            {day.count > 0 && <div className={`video-day-progress ${day.watched >= day.count ? 'is-complete' : ''}`} title={`${day.watched}/${day.count} video izlendi`}><span aria-hidden="true"><i style={{ width: `${Math.min(100, day.watched / day.count * 100)}%` }} /></span><small>{day.watched}/{day.count}</small></div>}
+            {pending && <button type="button" className="video-day-complete" data-print-remove aria-label={`${longDays[index]} tümünü izlendi say`} title="Günün tümünü izlendi say" onClick={() => onCompleteDay(day.plans)}><CheckCheck size={14} /></button>}
             <div className="video-day-tools"><VideoActionMenu label={`${longDays[index]} işlemleri`} actions={actions} /></div>
           </header>
           <div className="video-day-body">
@@ -91,7 +96,23 @@ export default function VideoWeekCalendar({ selectedDay, onSelectDay, days, item
                   <div className="video-card-source" title={resource?.name}>{names.resource}</div>
                   <div className="video-card-numbers"><strong>{item.video_count} video</strong><span>{minutes(item.video_count * (resource?.avg_video_duration || 0))}</span></div>
                   <div className="video-card-status">{done && <Check size={13} aria-hidden="true" />}<span>{videoWatchLabel(item)}</span></div>
-                  <div className="video-card-progress" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }} /></div>
+                  <div className="video-card-track" data-print-remove>{item.completion_week
+                    ? <span className="video-card-locked" title="Tamamlanan parçalı video bu haftanın pazartesisine kaydedildi. Geri almak için ⋯ menüsü."><Lock size={12} aria-hidden="true" /> Pzt’ye kaydedildi</span>
+                    : (() => {
+                      const split = isSplitVideo(item)
+                      const units = split ? item.watch_parts_total! : item.video_count
+                      const current = split ? item.watch_parts_done || 0 : watched
+                      const label = split ? 'parça' : 'video'
+                      if (units > MAX_DOTS) return <>
+                        <span className="video-card-mini" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }} /></span>
+                        <button type="button" className="video-card-plus" disabled={cardDrag.moving || current >= units || !resource} aria-label={`${names.label}: bir ${label} daha izlendi`} onClick={event => { event.stopPropagation(); onQuickWatch(item, current + 1) }}>+1</button>
+                      </>
+                      return <div className="video-card-dots" role="group" aria-label={`${names.label} hızlı işaretle`}>
+                        {Array.from({ length: units }, (_, i) => i + 1).map(step => <button key={step} type="button" className={step <= current ? 'is-on' : ''} disabled={cardDrag.moving || !resource} aria-pressed={step <= current}
+                          aria-label={`${names.label}: ${step === current ? `${step}. ${label} izlenmedi yap` : `${step}/${units} ${label} izlendi`}`} title={step === current ? 'Geri al' : `${step}/${units} ${label}`}
+                          onClick={event => { event.stopPropagation(); onQuickWatch(item, step === current ? step - 1 : step) }}><i /></button>)}
+                      </div>
+                    })()}</div>
                 </article>
               })}
             </div>

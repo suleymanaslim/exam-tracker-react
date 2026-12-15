@@ -53,6 +53,10 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 - **Parçalı izleme:** Tek videolu görevler 2, 3 veya 4 parçaya bölünebilir. Kısmi izleme izlenen video sayısına eklenmez. Tamamlanınca Türkiye saatine göre o haftanın pazartesisine sabit 1 video yazılır; bu kayıt taşınamaz/düzenlenemez, yalnızca onayla silinir veya **Tamamlanmayı geri al** ile plana döndürülür.
 - **Devam eden videolar:** Yarım kalan parçalı videolar sonraki günlerde Çalışma sayfasında kalan parça ve süreyle görünür; **“… parçayı bitirdim”** düğmesiyle ilerleme oradan da kaydedilir.
 
+- **Hızlı izleme:** Kartın altındaki noktalar videoları (parçalı videoda parçaları) gösterir; bir noktaya dokunmak o kadarını izlendi olarak anında kaydeder, dolu son noktaya tekrar dokunmak bir azaltır. Her işaretlemeden sonra “Geri al” çıkar. 6'dan fazla videoda nokta yerine çubuk ve **+1** düğmesi vardır. Son parça işaretlenince onay sorulur.
+- **Durumlar:** izlenen kart yeşil zeminli, pazartesiye kaydedilen parçalı video kesikli çerçeveli ve “Pzt’ye kaydedildi” rozetli. Gün başlığında “5/7” ilerleme çubuğu ve tek dokunuşla “tümünü izlendi say” düğmesi bulunur.
+- **Ayrıntılı pencere** (karta dokununca): başlıkta ders, kaynak ve gün; çok videoda “Kaç video izledin?” (0'dan başlar), tek videoda “İzlemedim / Parça parça / İzledim”. Altta canlı özet (“1/3 video izlendi · 80 dk kaldı”).
+
 ### Soru planı
 - Günlük ve haftalık soru hedefleri; hedefe **konu/not** yazılabilir, önceki notlar ders bazında önerilir.
 - **Haftalık soru hedefleri** (bir güne bağlı olmayan, tüm haftayı kapsayan hedefler) **Planım** sekmesinin en üstünde ayrı kartlarda görünür; Çalışma alanında “Soru görevleri” listesinde “· Haftalık” etiketiyle çıkar. `/questions?week=YYYY-MM-DD` ile istenen hafta açılır.
