@@ -1,0 +1,50 @@
+/* ExamTracker — küçük, sade animasyonlar. Hepsi "hareketi azalt" tercihinde kapanır. */
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. Sayfa geçişi: yeni sayfa hafif yukarı kayarak belirir. */
+  .app-route > * { animation: et-route-in .32s cubic-bezier(.2,.8,.2,1) both; }
+
+  /* 2. Kartlar sırayla belirir. */
+  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > * { animation: et-rise .42s cubic-bezier(.2,.8,.2,1) both; }
+  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(2) { animation-delay: 50ms; }
+  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(3) { animation-delay: 100ms; }
+  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(4) { animation-delay: 150ms; }
+  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(n+5) { animation-delay: 200ms; }
+
+  /* 3. İlerleme çubukları soldan dolar. */
+  :is(.dash-track span, .question-progress i, .wr-exam-times li i em) { transform-origin: left center; animation: et-bar .7s cubic-bezier(.2,.8,.2,1) .15s both; }
+
+  /* 4. Sayılar sayarak gelir: CountUp bileşeni (JS). */
+
+  /* 5. Buton basma hissi. */
+  :is(.dash-primary, .dash-secondary, .question-button, .admin-action, .admin-tool, .admin-add-button, .video-today-button, .plan-today-button, .study-button-primary, .study-button-secondary, .question-icon-button, .wr-day-link):active:not(:disabled) { transform: scale(.97); }
+  :is(.dash-primary, .dash-secondary, .question-button, .admin-action, .admin-tool, .admin-add-button, .question-icon-button) { transition: transform .12s ease, background-color .2s, border-color .2s, box-shadow .2s, color .2s; }
+
+  /* 6. Üzerine gelince kart hafifçe kalkar (fareli cihazlar). */
+  @media (hover: hover) {
+    :is(.question-card, .question-lesson, .admin-tool, .dash-plan-row:not(:disabled)) { transition: transform .18s ease, box-shadow .18s ease, border-color .18s, background-color .18s; }
+    :is(.question-card, .question-lesson, .admin-tool):hover, .dash-plan-row:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 22px #24354a12; }
+  }
+
+  /* 7. Tamamlanan görevin işareti "pop" yapar. */
+  .question-card.is-done .question-card-top svg, .video-plan-card.is-done .video-card-status svg, .study-task-complete svg { animation: et-pop .45s cubic-bezier(.3,1.6,.5,1) both; }
+
+  /* 8. Pencereler yumuşak açılır, arka plan hafif bulanıklaşır. */
+  .swal2-popup.swal2-show { animation: et-dialog-in .24s cubic-bezier(.2,.9,.3,1.15) both; }
+  .swal2-popup.swal2-hide { animation: et-dialog-out .15s ease-in both; }
+  .swal2-container.swal2-backdrop-show { backdrop-filter: blur(2px); }
+
+  /* 9. Sayaç çalışırken iki nokta yavaşça yanıp söner. */
+  .study-focus-timer.is-running .study-clock-colon { animation: et-blink 1s steps(1, end) infinite; }
+
+  /* 10. Giriş ekranı açılışı. */
+  .login-shell { animation: et-rise .5s cubic-bezier(.2,.8,.2,1) both; }
+  .login-brand img { animation: et-pop .6s cubic-bezier(.3,1.6,.5,1) .15s both; }
+}
+
+@keyframes et-route-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes et-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes et-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes et-pop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes et-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes et-dialog-out { to { opacity: 0; transform: scale(.97); } }
+@keyframes et-blink { 50% { opacity: .25; } }

@@ -1,4 +1,5 @@
 import { examHasPoints } from '../lib/examTemplates'
+import CountUp from '../components/CountUp'
 import './Dashboard.css'
 import { usePomodoroPreferences } from '../lib/usePomodoroPreferences'
 import { selectedPomodoro, pomodoroChoices, pomodoroMode, pomodoroLabel } from '../lib/pomodoroPresets'
@@ -619,7 +620,7 @@ export default function Dashboard() {
         </section>
         <aside className="dash-side">
           <WeeklyProgress days={dayProgress} />
-          <section className="dash-countdown"><div><p className="dash-eyebrow">SIRADAKİ HEDEF</p><select aria-label="Geri sayım sınavı" value={selectedCountdownExam} onChange={e => setSelectedCountdownExam(e.target.value)}>{exams.length === 0 && <option value="">Sınav yok</option>}{exams.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select>{countdownExam?.exam_date && <p className="dash-muted">{new Date(countdownExam.exam_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</p>}</div><div className="dash-countdown-number">{countdownDays !== null ? <><strong>{Math.abs(countdownDays)}</strong><span>{countdownDays < 0 ? 'gün geçti' : 'gün kaldı'}</span></> : <span>Tarih belirlenmemiş</span>}</div></section>
+          <section className="dash-countdown"><div><p className="dash-eyebrow">SIRADAKİ HEDEF</p><select aria-label="Geri sayım sınavı" value={selectedCountdownExam} onChange={e => setSelectedCountdownExam(e.target.value)}>{exams.length === 0 && <option value="">Sınav yok</option>}{exams.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select>{countdownExam?.exam_date && <p className="dash-muted">{new Date(countdownExam.exam_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</p>}</div><div className="dash-countdown-number">{countdownDays !== null ? <><strong><CountUp value={Math.abs(countdownDays)} /></strong><span>{countdownDays < 0 ? 'gün geçti' : 'gün kaldı'}</span></> : <span>Tarih belirlenmemiş</span>}</div></section>
         </aside>
       </div>
       <div className="dash-section-divider"><div><p className="dash-eyebrow">GENEL BAKIŞ</p><h2>Bu haftanın özeti</h2></div><div className="dash-export"><button className="dash-text-button" disabled={generating} onClick={() => handleExportReport('pdf')}><Download size={14} /> PDF</button><button className="dash-text-button" disabled={generating} onClick={() => handleExportReport('json')}><FileJson size={14} /> JSON</button></div></div>

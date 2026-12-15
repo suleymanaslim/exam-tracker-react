@@ -202,12 +202,6 @@
 .study-task-complete { color: #15803d; background: #dcfce7; }
 .dark .study-task-complete { color: #86efac; background: #14532d66; }
 .study-save-dialog .swal2-validation-message { background: var(--study-soft); color: var(--study-ink); font-size: 13px; }
-.study-save-dialog .swal2-input { height: 40px; margin: 10px 0 0; border: 1px solid var(--study-line); border-radius: 7px; box-shadow: none; background: var(--study-surface); color: var(--study-ink); font-size: 16px; }
-.study-save-dialog .swal2-input-label { margin-top: 14px; color: var(--study-muted); font-size: 12px; }
-.study-save-dialog .question-dialog-presets { gap: 6px; margin: 0; }
-.study-save-dialog .question-dialog-presets button { min-height: 34px; padding: 6px 13px; border: 1px solid var(--study-line); border-radius: 7px; background: var(--study-soft); color: var(--study-ink); font-size: 14px; }
-.study-save-dialog :is(.question-dialog-answers, .question-dialog-note) { margin-top: 12px; color: var(--study-muted); font-size: 12px; }
-.study-save-dialog :is(.question-dialog-answers, .question-dialog-note) input { min-height: 36px; border: 1px solid var(--study-line); border-radius: 7px; padding: 7px 9px; background: var(--study-surface); color: var(--study-ink); font-size: 13px; }
 .study-save-dialog .question-note-history button { border-color: var(--study-line); background: var(--study-soft); color: var(--study-muted); font-size: 11px; }
 @media (min-width: 1500px) { .study-workspace { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); } }
 @media (max-width: 900px) { .study-workspace { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); } .study-focus-panel { padding: 20px; } }

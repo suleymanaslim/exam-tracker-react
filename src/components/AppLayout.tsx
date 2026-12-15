@@ -160,7 +160,7 @@ export default function AppLayout({ userId }: { userId: string }) {
           </div>
         )}
         <MockExamBadge />
-        <div className="flex-1 overflow-auto p-4 md:p-5 pb-20 md:pb-5">
+        <div className="app-route flex-1 overflow-auto p-4 md:p-5 pb-20 md:pb-5">
           <RouteBoundary key={location.pathname}><Suspense fallback={<PageLoader />}>{contextReady ? <Outlet key={impersonatedUserId || userId} /> : <PageLoader label="Hesap yükleniyor" />}</Suspense></RouteBoundary>
         </div>
       </main>

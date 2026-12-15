@@ -288,6 +288,8 @@ try {
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto(origin + '/videos')
   await page.locator('[data-video-id="visual-5-2"]').waitFor()
+  // Measure after the entrance animations settle (sub-pixel offsets differ mid-animation).
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))))
   const heights = await page.locator('.video-plan-card').evaluateAll(cards => cards.map(card => card.getBoundingClientRect().height))
   assert.equal(new Set(heights).size, 1, 'Every task card must have the same height')
   assert.ok(heights[0] <= 145, 'Task cards should stay compact')

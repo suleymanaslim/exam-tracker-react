@@ -59,6 +59,7 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 - Hızlı hedef seçenekleri (10, 15, 20, 30, 45), **Önceki haftayı kopyala** (hedef ve notlar kopyalanır, çözümler kopyalanmaz).
 - Hedefler sürüklenerek veya klavyeyle başka güne taşınır; “Kopyala” ile başka güne yeni hedef eklenir.
 - Çözüm kaydı oluşan hedefin konusu geçmişi korumak için değiştirilemez. Önceki haftalardan kalan hedefler ayrı grupta tutulur.
+- **Soru giriş penceresi** (Çalışma alanındaki “Kaç soru çözdün?”, Soru planı ve Geçmiş ortak): büyük sayı alanı ve −/+ düğmeleri, hedefe göre hazır sayılar, her zaman görünen renkli Doğru/Yanlış alanları; altta canlı çubuk “Hedef 40 · 10 kaldı · %80 isabet” gösterir. Doğru/yanlış girilince toplam otomatik hesaplanır.
 
 ### Denemeler
 - Adım adım sonuç girişi (soru türü bazında doğru/yanlış), taslak kaydı, süreli denemeden otomatik geçiş.
@@ -81,6 +82,9 @@ Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Bir
 - **Haftalık Değerlendirme:** Kişinin haftası gün gün (oturumlar, video/soru hedefleri, devredenler), her güne otomatik kaydedilen koç yorumu (yalnızca adminler görür), ders özeti ve kurallara dayalı öneriler. **Boş günler ve ekstralar** kartı hiçbir şey yapılmayan geçmiş günleri ve plan dışı çalışmaları (o gün o derse ait video/soru/plan görevi olmayan oturumlar, başka güne girilen soru çözümleri) listeler; **Sınav ve kaynak bazında süre** kartı haftalık süreyi sınava (ör. YDS) ve kaynağa göre toplar. **Prompt + JSON’u kopyala** ile hafta Claude’a hazırlanır; yanıttaki plan JSON’u Plan Yükle’ye aktarılır.
 
 ---
+
+### Animasyonlar
+`src/animations.css` içinde toplanır, cihazda “hareketi azalt” açıksa kapanır: sayfa geçişi, kartların sırayla belirmesi, dolan ilerleme çubukları, sayarak gelen sayılar (`CountUp`), buton basma hissi, üzerine gelince kalkan kartlar, tamamlanan görevde “pop”, yumuşak açılan pencereler (arka plan bulanıklaşır), çalışan sayaçta yanıp sönen iki nokta ve giriş ekranı açılışı.
 
 ## Kurulum
 

@@ -21,7 +21,7 @@ export default function FocusTimer({ subject, playlist, seconds, countUp, isBrea
   const clock = countUp || hours > 0
     ? [hours, minutes, seconds % 60]
     : [Math.floor(seconds / 60), seconds % 60]
-  return <div className={`study-focus-timer flex min-w-0 flex-1 flex-col items-center justify-center text-center ${active ? 'is-active' : ''}`}>
+  return <div className={`study-focus-timer flex min-w-0 flex-1 flex-col items-center justify-center text-center ${active ? 'is-active' : ''} ${running ? 'is-running' : ''}`}>
     <div className="mb-7 flex min-h-16 flex-col items-center justify-center gap-2 px-4">
       <h2 className="max-w-full text-xl font-medium tracking-tight [overflow-wrap:anywhere]">{isBreak ? 'Mola zamanı' : subject || 'Neye odaklanacaksın?'}</h2>
       {!isBreak && playlist && <a href={playlist} target="_blank" rel="noopener noreferrer" className="study-quiet-link inline-flex min-h-7 items-center gap-1.5 rounded text-xs">Oynatma listesi <ExternalLink size={12} /></a>}
