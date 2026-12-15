@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import type { CalendarVideo } from './videoWatch'
 
 interface DragItem { id: string; date: string; completion_week?: string | null }
 interface ActiveDrag<T> { item: T; pointer: number; element: HTMLElement; startX: number; startY: number; x: number; y: number; moved: boolean; touch: boolean; startedAt: number }
@@ -86,8 +85,4 @@ export function useCalendarCardDrag<T extends DragItem>(onMove: (item: T, date: 
     if (target) void saveMove(drag.item, target)
   }
   return { preview, moving, start, move, end, cancel, saveMove, consumeClick: () => { const blocked = suppressClick.current; suppressClick.current = false; return blocked } }
-}
-
-export function useVideoCardDrag(onMove: (item: CalendarVideo, date: string) => Promise<boolean>, onMoved: (date: string) => void) {
-  return useCalendarCardDrag(onMove, onMoved)
 }
