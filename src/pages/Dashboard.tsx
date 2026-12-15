@@ -6,7 +6,7 @@ import { selectedPomodoro, pomodoroChoices, pomodoroMode, pomodoroLabel } from '
 import QuestionProgress from '../components/QuestionProgress'
 import { localDayKey, mondayOf } from '../lib/statsPeriod'
 import { DailyProgress, WeeklyProgress, DashboardSummary } from '../components/DashboardProgress'
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { lazy, Suspense, useEffect, useState, useMemo, useRef } from 'react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { VIDEO_PLAN_COLUMNS } from '../lib/videoPlanData'
 import { useNavigate } from 'react-router-dom'
@@ -25,6 +25,21 @@ import { communityBoard } from '../lib/communityVisibility'
 import type { CommunityEntry } from '../lib/communityVisibility'
 import { defaultVocabularyText } from '../lib/defaultVocabulary'
 import { getAvailableDays, extractDayContent } from '../lib/vocabularyHelper'
+import { DesignSwitcher } from '../components/dashboardDesigns/parts'
+import { DESIGNS, allocateStudied, PALETTE } from '../components/dashboardDesigns/model'
+import type { DashboardModel, DesignKey, PlanTask } from '../components/dashboardDesigns/model'
+
+const DesignHost = lazy(() => import('../components/dashboardDesigns/DesignHost'))
+const DESIGN_KEY = 'dashboard-design'
+function savedDesign(): DesignKey {
+  const valid = (value: string | null): value is DesignKey => DESIGNS.some(design => design.key === value)
+  try {
+    const param = new URLSearchParams(window.location.search).get('design')
+    if (valid(param)) return param
+    const stored = localStorage.getItem(DESIGN_KEY)
+    return valid(stored) ? stored : 'current'
+  } catch { return 'current' }
+}
 
 // ─── Exam meta ───────────────────────────────────────────────────────────────
 const examMeta: Record<string, { icon: LucideIcon; gradient: string; accent: string }> = {
@@ -533,6 +548,15 @@ export default function Dashboard() {
   const getSubjectName = (id: string | null) => subjects.find(s => s.id === id)?.name ?? ''
   const getResourceName = (id: string | null) => resources.find(r => r.id === id)?.name ?? ''
 
+  const [design, setDesignState] = useState<DesignKey>(savedDesign)
+  const setDesign = (key: DesignKey) => {
+    setDesignState(key)
+    try { localStorage.setItem(DESIGN_KEY, key) } catch { /* private mode */ }
+    const url = new URL(window.location.href)
+    if (key === 'current') url.searchParams.delete('design'); else url.searchParams.set('design', key)
+    window.history.replaceState(window.history.state, '', url)
+  }
+
   const saveDisplayName = async () => {
     const name = actualProfileName(tempName)
     if (!name || impersonatedUserId) return
@@ -557,6 +581,59 @@ export default function Dashboard() {
       setLeaderboard(prev => prev.map(p => p.user_id === targetUid ? { ...p, message: dailyMessage } : p))
     }
     setIsSavingMessage(false)
+  }
+
+  const buildModel = (): Omit<DashboardModel, 'questions'> => {
+    const todayKey = localDateStr(new Date())
+    const studiedBySubject: Record<string, number> = {}
+    weekSessions.forEach(s => { if (sessionLocalDate(s.started_at) === todayKey) studiedBySubject[s.subject_id ?? ''] = (studiedBySubject[s.subject_id ?? ''] || 0) + s.duration_minutes })
+    const studiedRows = allocateStudied(todayPlanItems, studiedBySubject)
+    const examColor = (subjectId: string | null) => {
+      const exam = exams.find(e => e.id === subjectToExamMap[subjectId ?? ''])
+      return { name: exam?.name ?? '', color: exam?.color || examMeta[exam?.name]?.accent || '' }
+    }
+    const subjectColors = new Map<string, string>()
+    subjects.forEach((s, i) => subjectColors.set(s.id, PALETTE[i % PALETTE.length]))
+    const busy = pomodoro.loading || pomodoro.saving
+    const tasks: PlanTask[] = todayPlanItems.map((p, index) => {
+      const exam = examColor(p.subject_id)
+      const studied = studiedRows[index]
+      return {
+        id: p.id, title: getSubjectName(p.subject_id) || p.title || 'Çalışma',
+        subtitle: (p.isVideo ? p.title : getResourceName(p.resource_id)) || p.title || exam.name || 'Genel çalışma',
+        kind: p.isVideo ? 'Video' : 'Ders', minutes: p.planned_minutes, studied,
+        done: p.planned_minutes > 0 && studied >= p.planned_minutes,
+        color: subjectColors.get(p.subject_id) || PALETTE[index % PALETTE.length], examName: exam.name,
+        disabled: !p.subject_id || busy, start: () => startFromPlan(p),
+      }
+    })
+    const remaining = Math.max(0, totalWeekPlannedMinutes - totalWeekMinutes)
+    const daysLeft = 7 - todayIdx
+    return {
+      name: displayName,
+      dateLabel: new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }),
+      streak,
+      week: { studied: totalWeekMinutes, planned: totalWeekPlannedMinutes, percent: totalWeekPlannedMinutes > 0 ? Math.round(totalWeekMinutes / totalWeekPlannedMinutes * 100) : null, remaining, daysLeft, pace: remaining / daysLeft },
+      days: dayProgress, todayIdx, today: dayProgress[todayIdx],
+      split: { regular: todayPlanItems.filter(p => !p.isVideo).reduce((sum, p) => sum + p.planned_minutes, 0), video: todayPlanItems.filter(p => p.isVideo).reduce((sum, p) => sum + p.planned_minutes, 0) },
+      tasks, nextTask: tasks.find(t => !t.done && !t.disabled) ?? tasks.find(t => !t.done) ?? null,
+      subjects: subjectBreakdown.map(s => ({ id: s.subId, name: s.name, mins: s.mins, examName: s.examName, color: subjectColors.get(s.subId) || s.examColor })),
+      examTime: exams.map(ex => ({ id: ex.id, name: ex.name, color: ex.color || examMeta[ex.name]?.accent || '#94a3b8', icon: examMeta[ex.name]?.icon || Target, mins: weekSessions.filter(s => subjectToExamMap[s.subject_id] === ex.id).reduce((sum, s) => sum + s.duration_minutes, 0) })),
+      countdown: { options: exams.map(e => ({ id: e.id, name: e.name })), value: selectedCountdownExam, set: setSelectedCountdownExam, name: countdownExam?.name ?? '', dateLabel: countdownExam?.exam_date ? new Date(countdownExam.exam_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : null, days: countdownDays },
+      review: yesterdayReview.map((r, i) => ({ key: `${r.subjectId}-${r.resourceId}-${i}`, title: getSubjectName(r.subjectId) || 'Çalışma', subtitle: getResourceName(r.resourceId), mins: r.mins, start: () => startReview(r.subjectId, r.resourceId) })),
+      community: { visible: communityVisible, sharing: communitySharing, entries: leaderboard, message: dailyMessage, setMessage: value => { dailyMessageDirty.current = true; setDailyMessage(value) }, save: () => { void saveDailyMessage() }, saving: isSavingMessage, expanded: expandedUserId, toggle: id => setExpandedUserId(current => current === id ? null : id) },
+      quick: {
+        exams: exams.map(e => ({ id: e.id, name: e.name })), subjects: quickFilteredSubjects.map(s => ({ id: s.id, name: s.name })), resources: quickFilteredResources.map(r => ({ id: r.id, name: r.name })),
+        exam: quickExam, subject: quickSubject, resource: quickResource,
+        setExam: value => { setQuickExam(value); setQuickSubject(''); setQuickResource('') }, setSubject: value => { setQuickSubject(value); setQuickResource('') }, setResource: setQuickResource,
+        presets: pomodoroChoices(pomSettings, pomodoro.preferences).map(preset => ({ id: preset.id, label: pomodoroLabel(preset) })), preset: selectedPreset.id,
+        setPreset: value => { void pomodoro.save({ ...pomodoro.preferences, selectedId: value }) }, presetLocked: busy || pomodoro.readOnly,
+        error: pomodoro.error || '', disabled: busy, start: startQuick,
+      },
+      report: { busy: generating, export: format => { void handleExportReport(format) } },
+      vocab: { enabled: isAdmin, days: availableDays, value: selectedVocabDay, set: setSelectedVocabDay, copy: handleCopyVocab },
+      busy, openPlan: () => navigate('/plan'), openQuestions: () => navigate('/questions'),
+    }
   }
 
   return (
@@ -588,6 +665,8 @@ export default function Dashboard() {
         </div>
       )}
 
+      <DesignSwitcher value={design} onChange={setDesign} />
+      {design !== 'current' ? <Suspense fallback={<p className="dash-muted" role="status">Tasarım yükleniyor…</p>}><DesignHost design={design} model={buildModel()} /></Suspense> : <>
       <header className="dash-header">
         <div><p className="dash-eyebrow">ÇALIŞMA ALANIN</p><h1>Merhaba, {displayName}</h1><p className="dash-date">{new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
         <DashboardSummary streak={streak} studied={totalWeekMinutes} planned={totalWeekPlannedMinutes} />
@@ -637,6 +716,7 @@ export default function Dashboard() {
       </div>
 
       {isAdmin && <details className="dash-panel dash-admin"><summary>YKS / YDT kelime araçları</summary><p className="dash-muted">Paylaşmak istediğin günün kelimelerini kopyala.</p><div className="dash-admin-controls"><select aria-label="Kelime günü" value={selectedVocabDay} onChange={e => setSelectedVocabDay(e.target.value ? Number(e.target.value) : '')}><option value="">Gün seç</option>{availableDays.map(d => <option key={d} value={d}>Day {d}</option>)}</select><button className="dash-secondary" onClick={handleCopyVocab} disabled={!selectedVocabDay}><Copy size={15} /> Kopyala</button></div></details>}
+      </>}
     </div>
   )
 }
