@@ -5,9 +5,9 @@ import type { VideoDesignProps } from './shared'
 import { Ring } from './parts'
 
 /** Course progress used by the Focus layout: ring, name and what is left. */
-export default function ResourceList(props: VideoDesignProps & { title: string }) {
+export default function ResourceList(props: VideoDesignProps & { title: string; layout?: 'list' | 'grid' }) {
   const { resourceRows, color, selectedResId, onSelectResource } = props
-  return <aside className="vd-courses" aria-label={props.title}>
+  return <aside className={`vd-courses ${props.layout === 'grid' ? 'is-grid' : ''}`} aria-label={props.title}>
     <header><h2>{props.title} <small>{resourceRows.length}</small></h2><button type="button" className="vd-primary" onClick={props.onAddResource}><Plus size={14} /> Ekle</button></header>
     {selectedResId && <p className="vd-hint">Seçili ders, “video ekle” ile doğrudan eklenir. Kaldırmak için tekrar dokun.</p>}
     <ul>

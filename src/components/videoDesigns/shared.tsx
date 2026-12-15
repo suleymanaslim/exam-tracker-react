@@ -25,6 +25,7 @@ export interface VideoDesignProps {
   onDelete: (id: string) => void
   onReorder: (item: CalendarVideo, direction: -1 | 1) => void
   onMovePrompt: (item: CalendarVideo) => void
+  onMove: (item: CalendarVideo, date: string) => Promise<boolean>
   onCompleteDay: (items: CalendarVideo[]) => void
   onClear: (date: string) => void
   onShift: (date: string) => void

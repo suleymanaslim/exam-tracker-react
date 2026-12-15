@@ -8,8 +8,6 @@ import { Plus, Download, Printer, Settings, EyeOff, ChevronDown } from 'lucide-r
 import Swal from 'sweetalert2'
 import { useAdminStore } from '../lib/adminStore'
 import FocusDesign from '../components/videoDesigns/FocusDesign'
-import AgendaDesign from '../components/videoDesigns/AgendaDesign'
-import MatrixDesign from '../components/videoDesigns/MatrixDesign'
 import type { VideoDesignProps } from '../components/videoDesigns/shared'
 import { playlistURL } from '../lib/playlist'
 import { openVideoPlanPrint } from '../lib/videoPlanPrint'
@@ -104,9 +102,7 @@ function fmtMinutes(m: number) {
 
 const DESIGNS = [
   { id: 'current', label: 'Mevcut' },
-  { id: 'focus', label: 'A · Gün odaklı' },
-  { id: 'agenda', label: 'B · Ajanda' },
-  { id: 'matrix', label: 'C · Ders tablosu' },
+  { id: 'focus', label: 'Yeni tasarım' },
 ] as const
 type DesignChoice = typeof DESIGNS[number]['id']
 
@@ -767,7 +763,7 @@ export default function VideoPlan() {
     onProgress: (item, resource) => void handleProgressClick(item as VideoPlanItem, resource as Resource | undefined),
     onQuickWatch: (item, value) => void handleQuickWatch(item as VideoPlanItem, value),
     onDelete: id => void handleDeleteItem(id), onReorder: (item, direction) => void handleReorderItem(item as VideoPlanItem, direction),
-    onMovePrompt: item => void handleMovePrompt(item as VideoPlanItem), onCompleteDay: items => void handleMarkDayWatched(items as VideoPlanItem[]),
+    onMovePrompt: item => void handleMovePrompt(item as VideoPlanItem), onMove: (item, date) => handleMoveItem(item as VideoPlanItem, date), onCompleteDay: items => void handleMarkDayWatched(items as VideoPlanItem[]),
     onClear: date => void handleClearDay(date), onShift: date => void handleShiftPlan(date), onSwap: from => void handleSwapDays(from),
     onUnwatch: item => void handleUnwatch(item as VideoPlanItem), onUndoCompletion: item => void handleUndoCompletion(item as VideoPlanItem),
   }
@@ -814,8 +810,6 @@ export default function VideoPlan() {
 
       {loadError && <div className="video-load-error" role="alert">{loadError}<button type="button" onClick={() => userId && void loadData(userId)}>Tekrar dene</button></div>}
       {design === 'focus' && <FocusDesign {...designProps} />}
-      {design === 'agenda' && <AgendaDesign {...designProps} />}
-      {design === 'matrix' && <MatrixDesign {...designProps} />}
       {/* MAIN */}
       {design === 'current' && <div className="video-plan-columns flex flex-col min-[1440px]:flex-row gap-3 min-h-0">
 

@@ -1,4 +1,5 @@
-import { CheckCheck, Plus, PlayCircle } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarDays, CheckCheck, Columns3, Plus, PlayCircle } from 'lucide-react'
 import VideoActionMenu from '../VideoActionMenu'
 import { videoCardNames, videoWatchLabel } from '../../lib/videoPresentation'
 import { videoPartLabel } from '../../lib/videoWatch'
@@ -6,14 +7,21 @@ import { LONG_DAYS, SHORT_DAYS, cleanName, dayActions, itemActions, itemProgress
 import type { VideoDesignProps } from './shared'
 import { Ring, WatchTrack } from './parts'
 import ResourceList from './ResourceList'
+import WeekBoard from './WeekBoard'
 
-/** A: the selected day is the main surface; the week is a strip of seven tiles above it. */
+type View = 'day' | 'week'
+const VIEW_KEY = 'video-plan-view'
+function savedView(): View { try { return localStorage.getItem(VIEW_KEY) === 'week' ? 'week' : 'day' } catch { return 'day' } }
+
+/** The selected day as the main surface (Günlük), or the whole week as seven columns (Haftalık), in one style. */
 export default function FocusDesign(props: VideoDesignProps) {
   const { days, items, resources, selectedDay, onSelectDay, color } = props
   const byId = useResourcesById(resources)
   const { week, total, remainingMinutes } = useWeek(days, items, byId)
   const day = week[selectedDay] || week[0]
   const pending = day.plans.some(item => !item.completion_week && !itemProgress(item).done)
+  const [view, setViewState] = useState<View>(savedView)
+  const setView = (value: View) => { setViewState(value); try { localStorage.setItem(VIEW_KEY, value) } catch { /* private mode */ } }
 
   return <div className="vd vd-focus">
     <section className="vd-focus-summary" aria-label="Haftanın özeti">
@@ -21,7 +29,17 @@ export default function FocusDesign(props: VideoDesignProps) {
       <div><strong>{total.watched}/{total.count} video izlendi</strong><span>Bu hafta {minutes(total.minutes)} · kalan {minutes(remainingMinutes)}</span></div>
       {props.resume.slice(0, 2).map(({ item, resource }) => <button key={item.id} type="button" className="vd-resume" onClick={() => props.onProgress(item, resource)}>
         <PlayCircle size={16} aria-hidden="true" /><span><small>Kaldığın yerden</small>{cleanName(resource?.name) || 'Video'}</span><b>{videoPartLabel(item)}</b></button>)}
+      <div className="vd-view" role="group" aria-label="Görünüm">
+        <button type="button" aria-pressed={view === 'day'} onClick={() => setView('day')}><CalendarDays size={15} /> Günlük</button>
+        <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}><Columns3 size={15} /> Haftalık</button>
+      </div>
     </section>
+
+    {view === 'week' && <>
+      <WeekBoard props={props} week={week} byId={byId} onOpenDay={index => { onSelectDay(index); setView('day') }} />
+      <ResourceList {...props} title="Dersler" layout="grid" />
+    </>}
+    {view === 'day' && <>
 
     <nav className="vd-strip" aria-label="Hafta günleri">
       {week.map(value => <button key={value.key} type="button" aria-pressed={value.index === selectedDay} aria-current={value.isToday ? 'date' : undefined}
@@ -62,5 +80,6 @@ export default function FocusDesign(props: VideoDesignProps) {
       </section>
       <ResourceList {...props} title="Dersler" />
     </div>
+    </>}
   </div>
 }
