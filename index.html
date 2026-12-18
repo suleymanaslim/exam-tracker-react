@@ -9,30 +9,31 @@
     <style>
       body{margin:0}
       /* Page loader: shared by the first paint here and by the app (src/components/PageLoader.tsx). */
-      .et-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:min(60vh,420px);padding:24px;box-sizing:border-box;color:#52667e;font-family:'Source Sans 3',Arial,sans-serif;text-align:center}
+      .et-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-height:min(60vh,420px);padding:24px;box-sizing:border-box;color:#52667e;font-family:'Source Sans 3',Arial,sans-serif;text-align:center}
       .et-loader.is-full{min-height:100vh;min-height:100dvh;background:#f5f7fb}
-      .et-book{position:relative;width:72px;height:50px;perspective:260px}
-      .et-book::after{content:'';position:absolute;left:4px;right:4px;bottom:-10px;height:6px;border-radius:50%;background:#24354a;opacity:.08;filter:blur(2px);animation:et-shadow 1.6s ease-in-out infinite}
-      .et-page{position:absolute;top:0;width:36px;height:50px;box-sizing:border-box;border:2px solid #4269a8;background:#fff repeating-linear-gradient(to bottom,transparent 0 9px,#d7e2f2 9px 11px) 6px 10px/22px 30px no-repeat}
-      .et-page.is-left{left:0;border-radius:7px 2px 2px 7px}
-      .et-page.is-right{left:36px;border-radius:2px 7px 7px 2px}
-      .et-page.is-turning{left:36px;border-radius:2px 7px 7px 2px;transform-origin:left center;background-color:#eef3fb;backface-visibility:visible;animation:et-turn 1.6s cubic-bezier(.55,.1,.35,1) infinite}
-      .et-page.is-turning.is-late{animation-delay:.8s}
-      .et-book-spine{position:absolute;left:34px;top:-3px;width:4px;height:56px;border-radius:2px;background:#4269a8}
+      .et-stack{position:relative;width:110px;height:72px}
+      .et-stack-shadow{position:absolute;left:14px;right:14px;bottom:-7px;height:7px;border-radius:50%;background:#24354a;opacity:.09;filter:blur(2px)}
+      .et-bk{position:absolute;left:50%;height:16px;border-radius:3px 4px 4px 3px;opacity:0;transform-origin:50% 100%;will-change:transform,opacity;animation:et-soft-drop 4s infinite}
+      .et-bk::before{content:'';position:absolute;top:3px;bottom:3px;right:5px;width:42%;border-radius:2px;background:#fff;opacity:.92;box-shadow:inset 0 -2px 0 #d7e2f2}
+      .et-bk::after{content:'';position:absolute;top:0;bottom:0;left:9px;width:3px;background:rgba(255,255,255,.35)}
+      .et-bk.is-1{bottom:0;width:84px;margin-left:-42px;background:#24354a;--r:-1.5deg}
+      .et-bk.is-2{bottom:17px;width:76px;margin-left:-36px;background:#4269a8;--r:2deg;animation-delay:.28s}
+      .et-bk.is-3{bottom:34px;width:68px;margin-left:-36px;background:#7f9cc8;--r:-2.5deg;animation-delay:.56s}
+      .et-apple{position:absolute;left:50%;bottom:51px;width:14px;height:13px;margin-left:-5px;border-radius:50% 50% 45% 45%;background:#b6454e;opacity:0;transform-origin:50% 100%;--r:0deg;animation:et-soft-drop 4s .84s infinite}
+      .et-apple::after{content:'';position:absolute;top:-5px;left:6px;width:5px;height:6px;border-radius:0 6px 0 6px;background:#3c7a67}
+      @keyframes et-soft-drop{0%{opacity:0;transform:translateY(-30px) rotate(var(--r)) scale(1,1.04);animation-timing-function:cubic-bezier(.55,0,1,.45)}11%{opacity:1;transform:translateY(0) rotate(var(--r)) scale(1.04,.86);animation-timing-function:cubic-bezier(.2,.7,.3,1)}18%{transform:translateY(-2px) rotate(var(--r)) scale(.99,1.03);animation-timing-function:cubic-bezier(.45,0,.55,1)}24%,66%{opacity:1;transform:translateY(0) rotate(var(--r)) scale(1);animation-timing-function:cubic-bezier(.45,0,.55,1)}84%,100%{opacity:0;transform:translateY(-16px) rotate(var(--r)) scale(.96)}}
       .et-loader-label{margin:0;font-size:15px;font-weight:600;letter-spacing:.01em}
       .et-loader-label span{display:inline-block;width:1.2em;text-align:left}
       .et-loader-label span::after{content:'';animation:et-dots 1.2s steps(4,end) infinite}
       .et-loader-bar{width:120px;height:3px;overflow:hidden;border-radius:3px;background:#e3e9f2}
       .et-loader-bar i{display:block;width:40%;height:100%;border-radius:inherit;background:#4269a8;animation:et-bar 1.4s ease-in-out infinite}
-      @keyframes et-turn{0%,8%{transform:rotateY(0);opacity:1}55%{opacity:1}62%,100%{transform:rotateY(-180deg);opacity:0}}
-      @keyframes et-shadow{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.85)}}
       @keyframes et-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}
       @keyframes et-bar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
-      @media (prefers-reduced-motion:reduce){.et-page.is-turning,.et-book::after,.et-loader-label span::after{animation:none}.et-page.is-turning{display:none}.et-loader-bar i{animation:et-pulse 1.6s ease-in-out infinite;width:100%}@keyframes et-pulse{0%,100%{opacity:.35}50%{opacity:1}}}
+      @media (prefers-reduced-motion:reduce){.et-bk,.et-apple{animation:none;opacity:1;transform:rotate(var(--r))}.et-loader-label span::after{animation:none}.et-loader-bar i{animation:et-pulse 1.6s ease-in-out infinite;width:100%}@keyframes et-pulse{0%,100%{opacity:.35}50%{opacity:1}}}
     </style>
   </head>
   <body>
-    <div id="root"><main><div class="et-loader is-full" role="status"><div class="et-book" aria-hidden="true"><div class="et-page is-left"></div><div class="et-page is-right"></div><div class="et-page is-turning"></div><div class="et-page is-turning is-late"></div><div class="et-book-spine"></div></div><p class="et-loader-label">ExamTracker açılıyor<span aria-hidden="true"></span></p><div class="et-loader-bar" aria-hidden="true"><i></i></div><div id="startup-help" hidden><p>Sayfa yüklenemedi. Bağlantını kontrol edip yeniden dene.</p><p style="font-size:14px">Sorun sürerse güncel Chrome veya Safari ile açabilirsin.</p><button type="button" onclick="window.location.reload()" style="padding:10px 16px;border:0;border-radius:8px;background:#4269a8;color:white;font:inherit;cursor:pointer">Yeniden dene</button></div></div></main></div>
+    <div id="root"><main><div class="et-loader is-full" role="status"><div class="et-stack" aria-hidden="true"><span class="et-bk is-1"></span><span class="et-bk is-2"></span><span class="et-bk is-3"></span><span class="et-apple"></span><span class="et-stack-shadow"></span></div><p class="et-loader-label">ExamTracker açılıyor<span aria-hidden="true"></span></p><div class="et-loader-bar" aria-hidden="true"><i></i></div><div id="startup-help" hidden><p>Sayfa yüklenemedi. Bağlantını kontrol edip yeniden dene.</p><p style="font-size:14px">Sorun sürerse güncel Chrome veya Safari ile açabilirsin.</p><button type="button" onclick="window.location.reload()" style="padding:10px 16px;border:0;border-radius:8px;background:#4269a8;color:white;font:inherit;cursor:pointer">Yeniden dene</button></div></div></main></div>
     <script>
       (function () {
         function help() { var node = document.getElementById('startup-help'); if (node) node.hidden = false; }
