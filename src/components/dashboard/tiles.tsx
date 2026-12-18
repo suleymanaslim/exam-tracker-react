@@ -64,7 +64,7 @@ export function TaskList({ model: m, compact = false }: M & { compact?: boolean 
         <button type="button" disabled={t.disabled} onClick={t.start}>
           <span className="bn-task-icon">{t.done ? <Check size={14} /> : <Play size={12} fill="currentColor" />}</span>
           <span className="dd-copy"><strong>{t.title}</strong>{!compact && <span>{t.subtitle}</span>}</span>
-          <span className="bn-task-time">{!compact && <small>{t.kind}</small>}<b>{t.studied && !t.done ? `${shortDuration(t.studied)} / ` : ''}{duration(t.minutes)}</b></span>
+          <span className="bn-task-time">{!compact && <small>{t.kind}</small>}<b>{t.minutes > 0 ? <>{t.studied && !t.done ? `${shortDuration(t.studied)} / ` : ''}{duration(t.minutes)}</> : t.studied ? `${duration(t.studied)} çalışıldı` : '—'}</b></span>
         </button>
       </li>)}</ul>}
     <QuickStart model={m} open={quick} onToggle={() => setQuick(v => !v)} />

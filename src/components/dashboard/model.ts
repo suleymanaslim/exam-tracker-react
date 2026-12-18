@@ -107,12 +107,17 @@ export function greeting(hour = new Date().getHours()) {
 /** Assigns today's studied minutes to plan rows in order, per subject, so finished rows can be marked. */
 export function allocateStudied<T extends { subject_id: string | null; planned_minutes: number }>(items: T[], studiedBySubject: Record<string, number>) {
   const pool = { ...studiedBySubject }
-  return items.map(item => {
+  const used = items.map(item => {
     const key = item.subject_id ?? ''
-    const used = Math.min(pool[key] || 0, Math.max(0, item.planned_minutes))
-    pool[key] = (pool[key] || 0) - used
-    return used
+    const share = Math.min(pool[key] || 0, Math.max(0, item.planned_minutes))
+    pool[key] = (pool[key] || 0) - share
+    return share
   })
+  // Time beyond the plan (or on a task with no duration estimate) still shows on the subject's last task.
+  const lastIndex = new Map<string, number>()
+  items.forEach((item, index) => lastIndex.set(item.subject_id ?? '', index))
+  lastIndex.forEach((index, key) => { if ((pool[key] || 0) > 0) used[index] += pool[key] })
+  return used
 }
 
 /** Splits weighted items into two rows with similar totals, so a flex "treemap" stays balanced. */

@@ -33,7 +33,11 @@ export function resourceTag(resourceName: string | null | undefined, subjectName
   let label = cleanResource(resourceName)
   const subject = cleanResource(subjectName || '')
   if (subject) {
-    const at = fold(label).indexOf(fold(subject))
+    // Remove the subject only as whole words: "Coğrafyanın Kodları" keeps its name.
+    const folded = fold(label), key = fold(subject)
+    const isLetter = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch)
+    let at = folded.indexOf(key)
+    while (at >= 0 && (isLetter(folded[at - 1]) || isLetter(folded[at + key.length]))) at = folded.indexOf(key, at + 1)
     if (at >= 0) label = `${label.slice(0, at)} ${label.slice(at + subject.length)}`
   }
   label = label.replace(/\s+/g, ' ').replace(/^[\s·\-–—:|]+|[\s·\-–—:|]+$/g, '').trim()

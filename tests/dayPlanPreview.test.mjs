@@ -25,3 +25,10 @@ test('ileri gün önizlemesi video, haftalık ve soru görevlerini gösterir', (
   assert.equal(preview.questions[1].name, 'Ders kaldırıldı')
   assert.equal(preview.plannedMinutes, 135)
 })
+
+test('kaynak etiketi ders adını yalnızca tam kelime olarak atar', async () => {
+  const { resourceTag } = await import('../src/lib/dayPlanPreview.ts')
+  assert.equal(resourceTag('Coğrafyanın Kodları', 'Coğrafya'), 'Coğrafyanın Kodları')
+  assert.equal(resourceTag('Coğrafya Soru Bankası', 'Coğrafya'), 'Soru Bankası')
+  assert.equal(resourceTag('Tarihin Tarih Videoları', 'Tarih'), 'Tarihin Videoları')
+})
