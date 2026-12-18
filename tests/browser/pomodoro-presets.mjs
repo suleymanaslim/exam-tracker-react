@@ -44,7 +44,12 @@ try {
     else if (table === 'get_dashboard_community') data = { show_widget: false, share_statistics: false, entries: [], daily_message: '' }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) })
   })
-  const go = async path => { await page.locator(`.app-sidebar a[href="${path}"]`).click(); await page.waitForURL(origin + path) }
+  const go = async path => {
+    // Settings lives in the profile menu at the bottom of the sidebar.
+    if (path === '/settings') await page.locator('.app-sidebar .sb-profile').click()
+    await page.locator(`.app-sidebar a[href="${path}"]`).click()
+    await page.waitForURL(origin + path)
+  }
   await page.goto(origin + '/settings?tab=pomodoro')
   const panel = page.getByRole('region', { name: 'Hazır sayaçlarım' })
   await panel.getByLabel('Sayaç adı').fill('Derin çalışma')

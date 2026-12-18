@@ -4,15 +4,16 @@ import '@fontsource/source-sans-3/latin-ext-600.css'
 import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Suspense, useState, useEffect, useRef } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import {
   LayoutDashboard, Calendar, CalendarDays, Timer, History,
-  BarChart3, Settings, LogOut,
-  BookMarked, Award, PlayCircle, BookOpenCheck, ListChecks, FileJson
+  BarChart3, Settings,
+  BookMarked, Award, PlayCircle, BookOpenCheck
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { preloadRoute } from '../lib/routes'
 import RouteBoundary from './RouteBoundary'
+import AppSidebar from './AppSidebar'
 import { useTimerStore } from '../lib/timerStore'
 import { useAdminStore } from '../lib/adminStore'
 import { ShieldAlert } from 'lucide-react'
@@ -77,13 +78,7 @@ export default function AppLayout({ userId }: { userId: string }) {
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [expanded, setExpanded] = useState(false)
-  const sidebarTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const scheduleSidebar = (open: boolean, delay: number) => {
-    if (sidebarTimer.current) clearTimeout(sidebarTimer.current)
-    sidebarTimer.current = setTimeout(() => setExpanded(open), delay)
-  }
-  useEffect(() => () => { if (sidebarTimer.current) clearTimeout(sidebarTimer.current) }, [])
+  const [profileInfo, setProfileInfo] = useState({ name: '', email: '' })
   const { isAdmin: storedIsAdmin, impersonatedUserId, setIsAdmin, setImpersonatedUserId } = useAdminStore()
 
   const requestedImpersonation = searchParams.get('impersonate')
@@ -99,6 +94,7 @@ export default function AppLayout({ userId }: { userId: string }) {
     let cancelled = false
     void supabase.from('profiles').select('id,role,display_name,email').eq('id', userId).maybeSingle().then(result => {
       if (cancelled) return
+      setProfileInfo({ name: result.data?.display_name ?? '', email: result.data?.email ?? '' })
       const admin = !result.error && result.data?.role === 'admin'
       setIsAdmin(admin)
       if (!admin) setImpersonatedUserId(null)
@@ -118,20 +114,7 @@ export default function AppLayout({ userId }: { userId: string }) {
   return (
     <div className="app-shell flex h-dvh w-full overflow-hidden bg-[#f0f4f8]">
       <MockRuntime ownerId={contextReady ? impersonatedUserId || userId : null} />
-      <aside className={`app-sidebar ${expanded ? 'is-expanded' : 'is-collapsed'}`} onMouseEnter={() => scheduleSidebar(true, 120)} onMouseLeave={() => scheduleSidebar(false, 320)} onFocus={() => scheduleSidebar(true, 0)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) scheduleSidebar(false, 320) }}>
-        <div className="app-brand"><img className="app-brand-image" src="/studytracker-logo.png" alt="ExamTracker logosu" width="36" height="36" /><div className="app-nav-label"><strong>ExamTracker</strong><span>Çalışma alanın</span></div></div>
-
-        <StudyTimerBadge />
-        <nav className="app-nav" aria-label="Ana gezinme">
-          <p className="app-nav-caption app-nav-label">ÇALIŞMA ALANI</p>
-          {navItems.map(item => <Link key={item.href} to={item.href} onMouseEnter={() => preloadRoute(item.href)} onFocus={() => preloadRoute(item.href)} title={item.label} aria-label={item.label} aria-current={navPath === item.href ? 'page' : undefined} className={`app-nav-link ${navPath === item.href ? 'is-active' : ''}`}><item.icon size={19} /><span className="app-nav-label">{item.label}</span></Link>)}
-          {canViewMonthlyPlan && <Link to="/monthly-plan" title="Aylık Plan" aria-label="Aylık Plan" aria-current={location.pathname === '/monthly-plan' ? 'page' : undefined} className={`app-nav-link ${location.pathname === '/monthly-plan' ? 'is-active' : ''}`}><CalendarDays size={19} /><span className="app-nav-label">Aylık Plan</span></Link>}
-          {isAdmin && <Link to="/weekly-review" title="Haftalık Değerlendirme" aria-label="Haftalık Değerlendirme" aria-current={location.pathname === '/weekly-review' ? 'page' : undefined} className={`app-nav-link ${location.pathname === '/weekly-review' ? 'is-active' : ''}`}><ListChecks size={19} /><span className="app-nav-label">Haftalık Değerlendirme</span></Link>}
-          {isAdmin && <Link to="/weekly-import" title="Haftalık Plan Yükle" aria-label="Haftalık Plan Yükle" aria-current={location.pathname === '/weekly-import' ? 'page' : undefined} className={`app-nav-link ${location.pathname === '/weekly-import' ? 'is-active' : ''}`}><FileJson size={19} /><span className="app-nav-label">Plan Yükle</span></Link>}
-          {isAdmin && <Link to="/admin" title="Admin Paneli" aria-label="Admin Paneli" aria-current={location.pathname === '/admin' ? 'page' : undefined} className={`app-nav-link app-admin-link ${location.pathname === '/admin' ? 'is-active' : ''}`}><ShieldAlert size={19} /><span className="app-nav-label">Admin Paneli</span></Link>}
-        </nav>
-        <div className="app-sidebar-footer"><button onClick={handleLogout} title="Çıkış Yap" aria-label="Çıkış Yap" className="app-nav-link app-logout"><LogOut size={19} /><span className="app-nav-label">Çıkış Yap</span></button></div>
-      </aside>
+      <AppSidebar navPath={navPath} isAdmin={isAdmin} canViewMonthlyPlan={canViewMonthlyPlan} displayName={profileInfo.name} email={profileInfo.email} onLogout={handleLogout} />
 
       {/* ── Main ────────────────────────────────────────────────────── */}
       <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
