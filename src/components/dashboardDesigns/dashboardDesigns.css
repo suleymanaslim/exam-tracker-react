@@ -1,12 +1,12 @@
 /* Shared pieces of the dashboard design previews. Each design restyles them under its own root class. */
-.dd{--dd-ink:#1d2939;--dd-muted:#667085;font-family:'Source Sans 3',Arial,sans-serif;color:var(--dd-ink);line-height:1.5;font-size:15px}
+.dd{--dd-ink:#24354a;--dd-muted:#62748b;font-family:'Source Sans 3',Arial,sans-serif;color:var(--dd-ink);line-height:1.5;font-size:15px}
 .dd *,.dd *::before,.dd *::after{box-sizing:border-box}
 .dd :where(h1,h2,h3,p,ol,ul){margin:0;padding:0}
 .dd :where(ol,ul){list-style:none}
 .dd :where(button){font-family:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
 .dd :where(button:disabled,select:disabled){opacity:.45;cursor:not-allowed}
-.dd :is(button,input,select,summary,a):focus-visible{outline:2px solid #4f6bed;outline-offset:3px}
-.dd select,.dd input{font-family:inherit;font-size:13px;color:inherit;min-height:40px;border-radius:10px;border:1px solid #d5dde8;background:#fff;padding:8px 10px;min-width:0;width:100%}
+.dd :is(button,input,select,summary,a):focus-visible{outline:2px solid #4269a8;outline-offset:3px}
+.dd select,.dd input{font-family:inherit;font-size:13px;color:inherit;min-height:40px;border-radius:10px;border:1px solid #e1e7ee;background:#fff;padding:8px 10px;min-width:0;width:100%}
 .dd-muted{color:var(--dd-muted);font-size:13px}
 .dd-empty{color:var(--dd-muted);font-size:13px;padding:10px 0}
 .dd-link{color:inherit;text-decoration:underline;font-size:13px}
@@ -22,8 +22,8 @@
 .dd-quick-toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;min-height:40px}
 .dd-quick-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:6px}
 .dd-quick-form label{font-size:12px;display:flex;flex-direction:column;gap:4px;opacity:.95}
-.dd-quick-form [role=alert]{grid-column:1/-1;color:#d92d20;font-size:12px}
-.dd-quick-go{grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border-radius:10px;background:#24354a;color:#fff!important;font-weight:600;font-size:13px}
+.dd-quick-form [role=alert]{grid-column:1/-1;color:#b6454e;font-size:12px}
+.dd-quick-go{grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border-radius:10px;background:#4269a8;color:#fff!important;font-weight:600;font-size:13px}
 .dd-report{display:flex;gap:6px}
 .dd-report button{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;min-height:34px;padding:4px 10px;border-radius:999px;border:1px solid currentColor;opacity:.85}
 .dd-community-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 0;border-top:1px solid rgba(127,140,160,.18)}

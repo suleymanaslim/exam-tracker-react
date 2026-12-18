@@ -6,11 +6,11 @@ import { localDayKey, mondayOf } from '../../lib/statsPeriod'
 import type { DashboardModel, DesignKey } from './model'
 
 const designs = {
-  kokpit: lazy(() => import('./KokpitDesign')),
-  bento: lazy(() => import('./BentoDesign')),
-  gorev: lazy(() => import('./GorevDesign')),
-  gazete: lazy(() => import('./GazeteDesign')),
-  yorunge: lazy(() => import('./YorungeDesign')),
+  klasik: lazy(() => import('./KlasikBento')),
+  odak: lazy(() => import('./OdakBento')),
+  akis: lazy(() => import('./AkisBento')),
+  kadran: lazy(() => import('./KadranBento')),
+  mozaik: lazy(() => import('./MozaikBento')),
 }
 
 export default function DesignHost({ design, model }: { design: Exclude<DesignKey, 'current'>; model: Omit<DashboardModel, 'questions'> }) {

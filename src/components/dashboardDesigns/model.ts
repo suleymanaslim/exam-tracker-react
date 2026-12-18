@@ -2,15 +2,35 @@ import type { LucideIcon } from 'lucide-react'
 import type { CommunityEntry } from '../../lib/communityVisibility'
 import type { ProgressDay } from '../DashboardProgress'
 
-export type DesignKey = 'current' | 'kokpit' | 'bento' | 'gorev' | 'gazete' | 'yorunge'
+export type DesignKey = 'current' | 'klasik' | 'odak' | 'akis' | 'kadran' | 'mozaik'
 export const DESIGNS: { key: DesignKey; label: string; hint: string }[] = [
   { key: 'current', label: 'Mevcut', hint: 'Şu anki pano' },
-  { key: 'kokpit', label: 'A · Kokpit', hint: 'Sıradaki işe odaklı koyu kontrol paneli' },
-  { key: 'bento', label: 'B · Bento', hint: 'Renkli karolar, ders haritası' },
-  { key: 'gorev', label: 'C · Görev yolu', hint: 'Seviye, seri zinciri ve günlük görevler' },
-  { key: 'gazete', label: 'D · Gazete', hint: 'Günün manşeti, editoryal düzen' },
-  { key: 'yorunge', label: 'E · Yörünge', hint: 'Günü tek bir kadranda gör' },
+  { key: 'klasik', label: '1 · Klasik', hint: 'Dengeli bento: bugün, hafta, ders haritası' },
+  { key: 'odak', label: '2 · Odak', hint: 'Sıradaki görev büyük karoda' },
+  { key: 'akis', label: '3 · Gün akışı', hint: 'Bugünün görevleri zaman şeridinde' },
+  { key: 'kadran', label: '4 · Kadran', hint: 'Gün tek bir halkada' },
+  { key: 'mozaik', label: '5 · Mozaik', hint: 'Yoğun karolar, seri ve rozetler' },
 ]
+
+export type FeatureKey = 'countdown' | 'today' | 'pace' | 'questions' | 'best' | 'streak'
+export const FEATURES: { key: FeatureKey; label: string }[] = [
+  { key: 'countdown', label: 'Sınav geri sayımı' },
+  { key: 'today', label: 'Bugün çalışılan süre' },
+  { key: 'pace', label: 'Haftalık tempo' },
+  { key: 'questions', label: 'Bugün çözülen soru' },
+  { key: 'best', label: 'Haftanın en verimli günü' },
+  { key: 'streak', label: 'Günlük seri' },
+]
+const FEATURE_KEY = 'dashboard-feature-tile'
+export function savedFeature(): FeatureKey {
+  try {
+    const value = localStorage.getItem(FEATURE_KEY)
+    return FEATURES.some(f => f.key === value) ? value as FeatureKey : 'countdown'
+  } catch { return 'countdown' }
+}
+export function saveFeature(key: FeatureKey) {
+  try { localStorage.setItem(FEATURE_KEY, key) } catch { /* private mode */ }
+}
 
 export interface PlanTask {
   id: string
@@ -70,7 +90,8 @@ export interface DashboardModel {
   openQuestions: () => void
 }
 
-export const PALETTE = ['#4f6bed', '#f0795b', '#21a67a', '#e8b031', '#9a5bd6', '#2fa4c8', '#e05f8f', '#6f8a3c']
+// Muted tones that sit next to the app's blue (#4269a8) without clashing.
+export const PALETTE = ['#4269a8', '#3c7a67', '#b6454e', '#b98a3a', '#6b5ca5', '#2f7d95', '#7f9cc8', '#8a6d55']
 
 export function duration(minutes: number) {
   const value = Math.max(0, Math.round(minutes))
@@ -95,4 +116,14 @@ export function allocateStudied<T extends { subject_id: string | null; planned_m
     pool[key] = (pool[key] || 0) - used
     return used
   })
+}
+
+/** Splits weighted items into two rows with similar totals, so a flex "treemap" stays balanced. */
+export function treemapRows<T extends { mins: number }>(items: T[]) {
+  if (items.length <= 2) return [items]
+  const total = items.reduce((s, i) => s + i.mins, 0)
+  const rows: T[][] = [[], []]
+  let first = 0
+  for (const item of items) { if (first < total / 2 && rows[1].length === 0) { rows[0].push(item); first += item.mins } else rows[1].push(item) }
+  return rows.filter(r => r.length)
 }
