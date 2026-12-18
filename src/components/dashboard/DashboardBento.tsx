@@ -1,11 +1,12 @@
 import { CalendarDays, Flame } from 'lucide-react'
+import './dashboardBase.css'
 import './bento.css'
 import type { DashboardModel } from './model'
 import { greeting } from './model'
 import { VocabTools } from './parts'
 import { CommunityTile, FeatureTile, MapTile, QuestionsTile, ReviewTile, StreakDays, TaskList, Tile, TodaySummary, WeekBars } from './tiles'
 
-export default function KlasikBento({ model: m }: { model: DashboardModel }) {
+export default function DashboardBento({ model: m }: { model: DashboardModel }) {
   return <div className="dd bn bn-klasik">
     <Tile className="bn-hero k-today" label="Bugün">
       <p className="bn-date">{m.dateLabel}</p>

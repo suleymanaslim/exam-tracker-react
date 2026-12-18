@@ -1,23 +1,16 @@
 import { examHasPoints } from '../lib/examTemplates'
-import CountUp from '../components/CountUp'
 import './Dashboard.css'
 import { usePomodoroPreferences } from '../lib/usePomodoroPreferences'
 import { selectedPomodoro, pomodoroChoices, pomodoroMode, pomodoroLabel } from '../lib/pomodoroPresets'
-import QuestionProgress from '../components/QuestionProgress'
 import { localDayKey, mondayOf } from '../lib/statsPeriod'
-import { DailyProgress, WeeklyProgress, DashboardSummary } from '../components/DashboardProgress'
-import { lazy, Suspense, useEffect, useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { VIDEO_PLAN_COLUMNS } from '../lib/videoPlanData'
 import { useNavigate } from 'react-router-dom'
 import { useTimerStore } from '../lib/timerStore'
 import { useAdminStore } from '../lib/adminStore'
 import { fireSwal } from '../lib/lazySwal'
-import {
-  Play, ChevronDown, ChevronRight,
-  Shield, Globe, BookOpen, Calculator, Target,
-  RotateCcw, Download, FileJson, Check, Trophy, Copy
-} from 'lucide-react'
+import { Shield, Globe, BookOpen, Calculator, Target } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { findWeeklyPlans } from '../lib/weeklyPlanDates'
 import { actualProfileName, profileNameLabel } from '../lib/profileName'
@@ -25,21 +18,11 @@ import { communityBoard } from '../lib/communityVisibility'
 import type { CommunityEntry } from '../lib/communityVisibility'
 import { defaultVocabularyText } from '../lib/defaultVocabulary'
 import { getAvailableDays, extractDayContent } from '../lib/vocabularyHelper'
-import { DesignSwitcher } from '../components/dashboardDesigns/parts'
-import { DESIGNS, allocateStudied, PALETTE } from '../components/dashboardDesigns/model'
-import type { DashboardModel, DesignKey, PlanTask } from '../components/dashboardDesigns/model'
-
-const DesignHost = lazy(() => import('../components/dashboardDesigns/DesignHost'))
-const DESIGN_KEY = 'dashboard-design'
-function savedDesign(): DesignKey {
-  const valid = (value: string | null): value is DesignKey => DESIGNS.some(design => design.key === value)
-  try {
-    const param = new URLSearchParams(window.location.search).get('design')
-    if (valid(param)) return param
-    const stored = localStorage.getItem(DESIGN_KEY)
-    return valid(stored) ? stored : 'current'
-  } catch { return 'current' }
-}
+import DashboardBento from '../components/dashboard/DashboardBento'
+import { allocateStudied, PALETTE } from '../components/dashboard/model'
+import type { DashboardModel, PlanTask } from '../components/dashboard/model'
+import { useQuestionData } from '../lib/useQuestionData'
+import { analyzeQuestions } from '../lib/questionAnalytics'
 
 // ─── Exam meta ───────────────────────────────────────────────────────────────
 const examMeta: Record<string, { icon: LucideIcon; gradient: string; accent: string }> = {
@@ -75,10 +58,6 @@ function daysBetween(a: Date, b: Date) {
   return Math.floor((b.getTime() - a.getTime()) / msPerDay)
 }
 
-function duration(minutes: number) {
-  const value = Math.max(0, Math.round(minutes))
-  return value >= 60 ? `${Math.floor(value / 60)} sa${value % 60 ? ` ${value % 60} dk` : ''}` : `${value} dk`
-}
 
 export default function Dashboard() {
   const navigate = useNavigate()
@@ -91,6 +70,9 @@ export default function Dashboard() {
   const { impersonatedUserId, isAdmin } = useAdminStore()
   
   const [questionWeek] = useState(() => localDayKey(mondayOf(new Date())))
+  const questionSource = useQuestionData()
+  const questionData = useMemo(() => analyzeQuestions(questionSource.plans, questionSource.logs, questionWeek), [questionSource.plans, questionSource.logs, questionWeek])
+  const questions = { loading: questionSource.loading, error: questionSource.error, solved: questionData.solved, target: questionData.target, progress: questionData.progress, remaining: questionData.remaining, today: questionData.today, retry: questionSource.retry }
   const [displayName, setDisplayName] = useState<string>('Kullanıcı')
   const [showNameModal, setShowNameModal] = useState(false)
   const [tempName, setTempName] = useState('')
@@ -118,7 +100,6 @@ export default function Dashboard() {
   const [quickExam, setQuickExam]     = useState('')
   const [quickSubject, setQuickSubject] = useState('')
   const [quickResource, setQuickResource] = useState('')
-  const [quickOpen, setQuickOpen]     = useState(false)
   
   // YKS/YDT Vocabulary State
   const [vocabText, setVocabText] = useState('')
@@ -548,15 +529,6 @@ export default function Dashboard() {
   const getSubjectName = (id: string | null) => subjects.find(s => s.id === id)?.name ?? ''
   const getResourceName = (id: string | null) => resources.find(r => r.id === id)?.name ?? ''
 
-  const [design, setDesignState] = useState<DesignKey>(savedDesign)
-  const setDesign = (key: DesignKey) => {
-    setDesignState(key)
-    try { localStorage.setItem(DESIGN_KEY, key) } catch { /* private mode */ }
-    const url = new URL(window.location.href)
-    if (key === 'current') url.searchParams.delete('design'); else url.searchParams.set('design', key)
-    window.history.replaceState(window.history.state, '', url)
-  }
-
   const saveDisplayName = async () => {
     const name = actualProfileName(tempName)
     if (!name || impersonatedUserId) return
@@ -665,58 +637,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <DesignSwitcher value={design} onChange={setDesign} />
-      {design !== 'current' ? <Suspense fallback={<p className="dash-muted" role="status">Tasarım yükleniyor…</p>}><DesignHost design={design} model={buildModel()} /></Suspense> : <>
-      <header className="dash-header">
-        <div><p className="dash-eyebrow">ÇALIŞMA ALANIN</p><h1>Merhaba, {displayName}</h1><p className="dash-date">{new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
-        <DashboardSummary streak={streak} studied={totalWeekMinutes} planned={totalWeekPlannedMinutes} />
-      </header>
-      <DailyProgress day={dayProgress[todayIdx]} regularMinutes={todayPlanItems.filter(p => !p.isVideo).reduce((sum, p) => sum + p.planned_minutes, 0)} videoMinutes={todayPlanItems.filter(p => p.isVideo).reduce((sum, p) => sum + p.planned_minutes, 0)} />
-      <QuestionProgress week={questionWeek} compact />
-      <div className="dash-main-grid">
-        <section className="dash-panel dash-plan">
-          <div className="dash-section-head"><div><p className="dash-eyebrow">BUGÜN</p><h2>Çalışma planın <span className="dash-count">{todayPlanItems.length}</span></h2></div><button className="dash-text-button" onClick={() => navigate('/plan')}>Planı aç <ChevronRight size={15} /></button></div>
-          <div className="dash-plan-list">
-            {todayPlanItems.length === 0 ? <div className="dash-empty"><BookOpen size={26} /><h3>Bugün için planın hazır değil</h3><p>Haftalık veya video planına eklediğin çalışmalar burada görünür.</p><button className="dash-secondary" onClick={() => navigate('/plan')}>Planına git</button></div> : todayPlanItems.map((p, index) => {
-              const ex = exams.find(e => subjects.find(s => s.id === p.subject_id)?.exam_id === e.id)
-              return <button key={p.id} className="dash-plan-row" onClick={() => startFromPlan(p)} disabled={!p.subject_id || pomodoro.loading || pomodoro.saving}>
-                <span className="dash-row-number">{String(index + 1).padStart(2, '0')}</span>
-                <span className="dash-row-copy"><strong>{getSubjectName(p.subject_id) || p.title || 'Çalışma'}</strong><span>{(p.isVideo ? p.title : getResourceName(p.resource_id)) || p.title || ex?.name || 'Genel çalışma'}</span></span>
-                <span className="dash-plan-meta"><span>{p.isVideo ? 'Video' : 'Ders'}</span><b>{duration(p.planned_minutes)}</b></span><span className="dash-play"><Play size={14} /></span>
-              </button>
-            })}
-          </div>
-          <div className="dash-quick"><button className="dash-text-button" aria-expanded={quickOpen} onClick={() => setQuickOpen(p => !p)}><Play size={14} /> Plansız çalışma başlat <ChevronDown size={14} /></button>
-            {quickOpen && <div className="dash-quick-form">
-              <label>Sınav<select aria-label="Sınav" value={quickExam} onChange={e => { setQuickExam(e.target.value); setQuickSubject(''); setQuickResource('') }}><option value="">Sınav seç</option>{exams.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
-              <label>Ders<select aria-label="Ders" value={quickSubject} disabled={!quickExam} onChange={e => { setQuickSubject(e.target.value); setQuickResource('') }}><option value="">Ders seç</option>{quickFilteredSubjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-              <label>Kaynak<select aria-label="Kaynak" value={quickResource} disabled={!quickSubject} onChange={e => setQuickResource(e.target.value)}><option value="">Kaynak (isteğe bağlı)</option>{quickFilteredResources.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-              <label>Hazır sayaç<select aria-label="Oturum" disabled={pomodoro.loading || pomodoro.saving || pomodoro.readOnly} value={selectedPreset.id} onChange={event => { void pomodoro.save({ ...pomodoro.preferences, selectedId: event.target.value }) }}>{pomodoroChoices(pomSettings, pomodoro.preferences).map(preset => <option key={preset.id} value={preset.id}>{pomodoroLabel(preset)}</option>)}</select></label>
-              {pomodoro.error && <p role="alert">{pomodoro.error}</p>}
-              <button className="dash-primary" disabled={!quickSubject || pomodoro.loading || pomodoro.saving} onClick={startQuick}><Play size={14} /> Çalışmaya başla</button>
-            </div>}
-          </div>
-        </section>
-        <aside className="dash-side">
-          <WeeklyProgress days={dayProgress} />
-          <section className="dash-countdown"><div><p className="dash-eyebrow">SIRADAKİ HEDEF</p><select aria-label="Geri sayım sınavı" value={selectedCountdownExam} onChange={e => setSelectedCountdownExam(e.target.value)}>{exams.length === 0 && <option value="">Sınav yok</option>}{exams.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select>{countdownExam?.exam_date && <p className="dash-muted">{new Date(countdownExam.exam_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</p>}</div><div className="dash-countdown-number">{countdownDays !== null ? <><strong><CountUp value={Math.abs(countdownDays)} /></strong><span>{countdownDays < 0 ? 'gün geçti' : 'gün kaldı'}</span></> : <span>Tarih belirlenmemiş</span>}</div></section>
-        </aside>
-      </div>
-      <div className="dash-section-divider"><div><p className="dash-eyebrow">GENEL BAKIŞ</p><h2>Bu haftanın özeti</h2></div><div className="dash-export"><button className="dash-text-button" disabled={generating} onClick={() => handleExportReport('pdf')}><Download size={14} /> PDF</button><button className="dash-text-button" disabled={generating} onClick={() => handleExportReport('json')}><FileJson size={14} /> JSON</button></div></div>
-      <div className="dash-overview-grid">
-        <section className="dash-panel"><div className="dash-section-head"><h3>Ders dağılımı</h3><span className="dash-muted">Bu hafta</span></div><div className="dash-subjects">{subjectBreakdown.length === 0 ? <p className="dash-empty-note">İlk çalışmandan sonra dağılımın burada görünecek.</p> : subjectBreakdown.map(s => <div key={s.subId}><div className="dash-subject-label"><span>{s.name}</span><b>{duration(s.mins)}</b></div><div className="dash-track"><span style={{ width: `${s.mins / Math.max(1, subjectBreakdown[0].mins) * 100}%` }} /></div></div>)}</div></section>
-        <section className="dash-panel"><div className="dash-section-head"><h3>Sınavlara ayırdığın zaman</h3></div><div className="dash-exams">{exams.length === 0 ? <p className="dash-empty-note">Henüz sınav eklenmemiş.</p> : exams.map(ex => { const Icon = examMeta[ex.name]?.icon || Target; const mins = weekSessions.filter(s => subjectToExamMap[s.subject_id] === ex.id).reduce((sum, s) => sum + s.duration_minutes, 0); return <div key={ex.id} className="dash-exam"><span className="dash-exam-icon"><Icon size={18} /></span><div><span>{ex.name}</span><strong>{duration(mins)}</strong></div></div> })}</div></section>
-      </div>
-      <div className={`dash-overview-grid ${communityVisible ? '' : 'dash-overview-single'}`}>
-        {communityVisible && <section className="dash-panel"><div className="dash-section-head"><div><h3>Birlikte ilerliyoruz</h3><p className="dash-muted">Günün çalışma sıralaması</p></div><Trophy size={18} className="dash-muted" /></div>
-          <div className="dash-community">{leaderboard.length === 0 ? <p className="dash-empty-note">Bugünün ilk çalışması henüz kaydedilmedi.</p> : leaderboard.map((u, i) => <div key={u.user_id}><button className="dash-community-row" aria-expanded={expandedUserId === u.user_id} onClick={() => setExpandedUserId(expandedUserId === u.user_id ? null : u.user_id)}><span className="dash-rank">{i + 1}</span><span className="dash-row-copy"><strong>{u.name}</strong>{u.message && <span>{u.message}</span>}</span><b>{duration(u.total)}</b><ChevronDown size={14} /></button>{expandedUserId === u.user_id && <div className="dash-user-details">{Object.entries(u.details).map(([k, mins]) => <div key={k}><span>{k}</span><b>{duration(Number(mins))}</b></div>)}</div>}</div>)}</div>
-          {communitySharing && <form className="dash-message" onSubmit={e => { e.preventDefault(); saveDailyMessage() }}><input aria-label="Günlük durum mesajı" placeholder="Bugün için bir not bırak…" value={dailyMessage} onChange={e => { dailyMessageDirty.current = true; setDailyMessage(e.target.value) }} /><button className="dash-secondary" disabled={isSavingMessage} aria-label="Durum mesajını kaydet"><Check size={16} /></button></form>}
-        </section>}
-        <section className="dash-panel"><div className="dash-section-head"><div><h3>Dünü hatırla</h3><p className="dash-muted">Kısa bir tekrar, kalıcı bir adım.</p></div><RotateCcw size={18} className="dash-muted" /></div><div className="dash-review">{yesterdayReview.length === 0 ? <p className="dash-empty-note">Dün için çalışma kaydı yok.</p> : yesterdayReview.map((r, i) => <button className="dash-plan-row" key={i} disabled={pomodoro.loading || pomodoro.saving} onClick={() => startReview(r.subjectId, r.resourceId)}><span className="dash-row-copy"><strong>{getSubjectName(r.subjectId) || 'Çalışma'}</strong><span>{getResourceName(r.resourceId)}</span></span><b className="dash-muted">{duration(r.mins)}</b><span className="dash-play"><Play size={14} /></span></button>)}</div></section>
-      </div>
-
-      {isAdmin && <details className="dash-panel dash-admin"><summary>YKS / YDT kelime araçları</summary><p className="dash-muted">Paylaşmak istediğin günün kelimelerini kopyala.</p><div className="dash-admin-controls"><select aria-label="Kelime günü" value={selectedVocabDay} onChange={e => setSelectedVocabDay(e.target.value ? Number(e.target.value) : '')}><option value="">Gün seç</option>{availableDays.map(d => <option key={d} value={d}>Day {d}</option>)}</select><button className="dash-secondary" onClick={handleCopyVocab} disabled={!selectedVocabDay}><Copy size={15} /> Kopyala</button></div></details>}
-      </>}
+      <DashboardBento model={{ ...buildModel(), questions }} />
     </div>
   )
 }

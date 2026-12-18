@@ -4,14 +4,14 @@
   .app-route > * { animation: et-route-in .32s cubic-bezier(.2,.8,.2,1) both; }
 
   /* 2. Kartlar sırayla belirir. */
-  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > * { animation: et-rise .42s cubic-bezier(.2,.8,.2,1) both; }
-  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(2) { animation-delay: 50ms; }
-  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(3) { animation-delay: 100ms; }
-  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(4) { animation-delay: 150ms; }
-  :is(.dash-main-grid, .dash-overview-grid, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(n+5) { animation-delay: 200ms; }
+  :is(.bn, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > * { animation: et-rise .42s cubic-bezier(.2,.8,.2,1) both; }
+  :is(.bn, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(2) { animation-delay: 50ms; }
+  :is(.bn, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(3) { animation-delay: 100ms; }
+  :is(.bn, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(4) { animation-delay: 150ms; }
+  :is(.bn, .question-cards, .admin-stats, .admin-tools, .wr-totals, .question-lessons) > :nth-child(n+5) { animation-delay: 200ms; }
 
   /* 3. İlerleme çubukları soldan dolar. */
-  :is(.dash-track span, .question-progress i, .wr-exam-times li i em) { transform-origin: left center; animation: et-bar .7s cubic-bezier(.2,.8,.2,1) .15s both; }
+  :is(.bn-meter i, .question-progress i, .wr-exam-times li i em) { transform-origin: left center; animation: et-bar .7s cubic-bezier(.2,.8,.2,1) .15s both; }
 
   /* 4. Sayılar sayarak gelir: CountUp bileşeni (JS). */
 
@@ -21,8 +21,8 @@
 
   /* 6. Üzerine gelince kart hafifçe kalkar (fareli cihazlar). */
   @media (hover: hover) {
-    :is(.question-card, .question-lesson, .admin-tool, .dash-plan-row:not(:disabled)) { transition: transform .18s ease, box-shadow .18s ease, border-color .18s, background-color .18s; }
-    :is(.question-card, .question-lesson, .admin-tool):hover, .dash-plan-row:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 22px #24354a12; }
+    :is(.question-card, .question-lesson, .admin-tool) { transition: transform .18s ease, box-shadow .18s ease, border-color .18s, background-color .18s; }
+    :is(.question-card, .question-lesson, .admin-tool):hover { transform: translateY(-2px); box-shadow: 0 8px 22px #24354a12; }
   }
 
   /* 7. Tamamlanan görevin işareti "pop" yapar. */

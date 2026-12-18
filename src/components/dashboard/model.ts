@@ -1,16 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
 import type { CommunityEntry } from '../../lib/communityVisibility'
-import type { ProgressDay } from '../DashboardProgress'
-
-export type DesignKey = 'current' | 'klasik' | 'odak' | 'akis' | 'kadran' | 'mozaik'
-export const DESIGNS: { key: DesignKey; label: string; hint: string }[] = [
-  { key: 'current', label: 'Mevcut', hint: 'Şu anki pano' },
-  { key: 'klasik', label: '1 · Klasik', hint: 'Dengeli bento: bugün, hafta, ders haritası' },
-  { key: 'odak', label: '2 · Odak', hint: 'Sıradaki görev büyük karoda' },
-  { key: 'akis', label: '3 · Gün akışı', hint: 'Bugünün görevleri zaman şeridinde' },
-  { key: 'kadran', label: '4 · Kadran', hint: 'Gün tek bir halkada' },
-  { key: 'mozaik', label: '5 · Mozaik', hint: 'Yoğun karolar, seri ve rozetler' },
-]
 
 export type FeatureKey = 'countdown' | 'today' | 'pace' | 'questions' | 'best' | 'streak'
 export const FEATURES: { key: FeatureKey; label: string }[] = [
@@ -30,6 +19,14 @@ export function savedFeature(): FeatureKey {
 }
 export function saveFeature(key: FeatureKey) {
   try { localStorage.setItem(FEATURE_KEY, key) } catch { /* private mode */ }
+}
+
+export interface ProgressDay {
+  label: string
+  planned: number
+  studied: number
+  pct: number
+  isToday: boolean
 }
 
 export interface PlanTask {

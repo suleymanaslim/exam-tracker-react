@@ -21,7 +21,7 @@ Sınava hazırlanan öğrencinin çalışma süresini, haftalık planını, vide
 ## Özellikler
 
 ### Dashboard
-Günün planı, haftalık özet, çalışma ilerlemesi ve isteğe bağlı “Birlikte ilerliyoruz” topluluk bölümü. Plansız çalışma buradan da başlatılabilir.
+Karolardan oluşan (bento) pano: bugünün hedefi ve görev listesi (çalışılan süreye göre biten görevler işaretlenir), seri, haftalık grafik ve tempo, soru hedefi, ders haritası, dünün tekrarı ve isteğe bağlı “Birlikte ilerliyoruz” topluluk bölümü. Mavi karonun “⋯” menüsünden ne göstereceği seçilir (sınav geri sayımı, bugünkü süre, haftalık tempo, bugünkü soru, en verimli gün, seri); seçim tarayıcıda saklanır. Plansız çalışma buradan da başlatılabilir.
 
 ### Haftalık Plan
 - Hafta seçici, **Bu hafta** kısayolu ve haftalık özet (toplam süre, çalışma sayısı, aktif gün).

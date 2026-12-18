@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Copy, Download, FileJson, Play } from 'lucide-react'
-import type { DashboardModel, DesignKey } from './model'
-import { DESIGNS, duration } from './model'
+import type { DashboardModel } from './model'
+import { duration } from './model'
 
 export function Ring({ value, size = 120, stroke = 10, color = 'currentColor', track = 'rgba(127,140,160,.18)', children, label }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode; label?: string }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r
@@ -11,13 +11,6 @@ export function Ring({ value, size = 120, stroke = 10, color = 'currentColor', t
     </svg>
     {children && <div className="dd-ring-center">{children}</div>}
   </div>
-}
-
-export function DesignSwitcher({ value, onChange }: { value: DesignKey; onChange: (key: DesignKey) => void }) {
-  return <nav className="dd-switcher" aria-label="Pano tasarımı önizlemesi">
-    <span>Tasarım önizleme</span>
-    <div>{DESIGNS.map(design => <button key={design.key} type="button" title={design.hint} aria-pressed={value === design.key} onClick={() => onChange(design.key)}>{design.label}</button>)}</div>
-  </nav>
 }
 
 export function QuickStart({ model, open, onToggle }: { model: DashboardModel; open: boolean; onToggle: () => void }) {
