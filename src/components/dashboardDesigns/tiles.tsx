@@ -151,9 +151,7 @@ export function MapTile({ model: m, className = '' }: M & { className?: string }
 /** Today's plan as one horizontal strip; each block is as wide as its planned time. */
 export function DayStrip({ model: m }: M) {
   if (m.tasks.length === 0) return null
-  const total = m.tasks.reduce((s, t) => s + Math.max(t.minutes, 10), 0)
-  let start = 0
-  return <div className="bn-strip">{m.tasks.map(t => { const left = start; start += Math.max(t.minutes, 10); return <button type="button" key={t.id} disabled={t.disabled} onClick={t.start} className={`${t.done ? 'is-done' : ''}${t.id === m.nextTask?.id ? ' is-next' : ''}`} style={{ flex: Math.max(t.minutes, 10), ['--c' as string]: t.color }} title={`${t.title} · ${duration(t.minutes)}`} aria-label={`${t.title}, ${duration(t.minutes)}${t.done ? ', tamamlandı' : ''}`} data-offset={Math.round(left / total * 100)}>
+  return <div className="bn-strip">{m.tasks.map(t => { return <button type="button" key={t.id} disabled={t.disabled} onClick={t.start} className={`${t.done ? 'is-done' : ''}${t.id === m.nextTask?.id ? ' is-next' : ''}`} style={{ flex: Math.max(t.minutes, 10), ['--c' as string]: t.color }} title={`${t.title} · ${duration(t.minutes)}`} aria-label={`${t.title}, ${duration(t.minutes)}${t.done ? ', tamamlandı' : ''}`}>
     <i style={{ width: `${percent(t.studied, t.minutes)}%` }} /><span>{t.title}</span><small>{duration(t.minutes)}</small>
   </button> })}</div>
 }
@@ -170,11 +168,10 @@ export function Dial({ model: m }: M) {
   const [focus, setFocus] = useState<string | null>(null)
   const total = m.tasks.reduce((s, t) => s + Math.max(t.minutes, 1), 0)
   const gap = m.tasks.length > 1 ? 3 : 0
-  let cursor = 0
-  const segments = m.tasks.map(t => {
+  const starts = m.tasks.map((_, i) => m.tasks.slice(0, i).reduce((s, t) => s + Math.max(t.minutes, 1), 0) / total * 360)
+  const segments = m.tasks.map((t, i) => {
     const span = Math.max(t.minutes, 1) / total * 360
-    const from = cursor + gap / 2, to = cursor + span - gap / 2
-    cursor += span
+    const from = starts[i] + gap / 2, to = starts[i] + span - gap / 2
     return { t, from, to, done: from + (to - from) * Math.min(1, t.minutes ? t.studied / t.minutes : 0) }
   })
   const left = Math.max(0, m.today.planned - m.today.studied)
