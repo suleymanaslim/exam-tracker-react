@@ -1,7 +1,7 @@
 import './Study.css'
 import { usePomodoroPreferences } from '../lib/usePomodoroPreferences'
 import { selectedPomodoro, pomodoroChoices, pomodoroMode } from '../lib/pomodoroPresets'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
@@ -546,17 +546,6 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
       disabled: !item.subject_id || !subjectsById.has(item.subject_id) || ownerId !== userId,
     }
   }), [todayPlan, todayTotals, subjectsById, ownerId, userId])
-  // Plan mode starts ready: the first unfinished task of the day is picked once, so Başlat works right away.
-  const autoPicked = useRef('')
-  useEffect(() => {
-    if (autoPicked.current === todayKey || selectionSource !== 'plan' || selSubject || mode === 'questions' || isTimerActive || isFinishing || recovery || ownerId !== userId || !subjects.length) return
-    const next = taskRows.find(row => !row.done && !row.disabled)
-    if (!next) return
-    const item = todayPlan.find(task => task.id === next.id)
-    if (!item) return
-    autoPicked.current = todayKey
-    loadPlanItem(item)
-  })
   const questionRows = useMemo<TaskRow[]>(() => questionPlans.map(task => ({ id: task.id, name: task.subjects?.name || 'Ders kaldırıldı', detail: `${task.note ? `${task.note} · ` : ''}${task.solved_questions} / ${task.target_questions} soru${task.period === 'week' ? ' · Haftalık' : task.date < todayKey ? ' · Bekleyen' : ''}${isQuestionBacklog(task, todayKey) ? ` · ${new Date(`${task.date}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}` : ''}`, todayMinutes: Math.round(todayTotals.subjects.get(task.subject_id) || 0), kind: 'questions', backlog: isQuestionBacklog(task, todayKey), done: task.target_questions != null && task.solved_questions >= task.target_questions, disabled: !task.subject_id || !task.subjects?.exam_id || ownerId !== userId || !!questionError })), [questionPlans, todayKey, todayTotals, ownerId, userId, questionError])
   const activeQuestion = questionPlans.find(task => task.id === (questionPlanId || selectedTaskId))
   const timerDetail = mode === 'questions'
@@ -564,9 +553,6 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
     : selectedSplit && selectedPlanTask ? `Parçalı video · ${selectedPlanTask.watch_parts_done || 0}/${selectedPlanTask.watch_parts_total} parça izlendi`
     : selectedVideoCount != null ? '' : mode === 'manual' ? `${focusMinutes} dk kesintisiz odak` : ''
   const savedTodayMinutes = todayTotals.total
-  const plannedTodayMinutes = todayPlan.reduce((sum, item) => sum + Math.max(0, item.planned_minutes || 0), 0)
-  const dayPercent = plannedTodayMinutes > 0 ? Math.min(100, Math.round(savedTodayMinutes / plannedTodayMinutes * 100)) : null
-  const dayRing = { percent: dayPercent, label: dayPercent === null ? `bugün ${formatDuration(savedTodayMinutes)}` : `bugün %${dayPercent} · ${formatDuration(savedTodayMinutes)}` }
 
   return (
     <div className={`study-page ${(mockExam ? !!mockActive : isTimerActive) ? 'is-zen' : ''}`}>
@@ -593,11 +579,11 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
             onResource={setSelResource} onBlocks={setPomodoroCount} onSetting={(key, value) => setSettings(current => ({ ...current, [key]: value }))} />}
           <FocusTimer header={mode === 'questions' && (isTimerActive || selSubject) ? <QuestionSessionHeader note={activeQuestion?.note || null} solved={activeQuestion?.solved_questions ?? null} target={activeQuestion?.target_questions ?? null} period={activeQuestion?.period || null} session={isTimerActive ? sessionTally.correct + sessionTally.wrong : 0} /> : undefined}
             aside={mode === 'questions' && isTimerActive && sessionId ? <QuestionTally key={sessionId} sessionId={sessionId} disabled={isFinishing} onChange={setSessionTally} /> : undefined}
-            subject={selectedSubject?.name || ''} playlist={activePlaylistURL} seconds={secondsLeft} countUp={isCountUp(mode)} isBreak={isBreak} active={isTimerActive} running={isRunning} detail={timerDetail} videoCount={selectedVideoCount} progress={progress} day={dayRing}>
+            subject={selectedSubject?.name || ''} playlist={activePlaylistURL} seconds={secondsLeft} countUp={isCountUp(mode)} isBreak={isBreak} active={isTimerActive} running={isRunning} detail={timerDetail} videoCount={selectedVideoCount} progress={progress}>
             <TimerControls running={isRunning} started={!!startedAt} isBreak={isBreak} saving={isFinishing}
               disabled={(!isTimerActive && (pomodoro.loading || pomodoro.saving)) || !!mockActive || !selSubject || !userId || ownerId !== userId || !!recovery || isFinishing || (mode === 'questions' && !!questionError)}
               onToggle={toggleTimer} onFinish={() => void endEarly()} onReset={() => void handleReset()} onSkipBreak={skipBreak} />
-            {!selSubject && !isTimerActive && selectionSource !== 'plan' && <p className="mt-2 text-xs text-[var(--study-muted)]">Başlamak için ders seç.</p>}
+            {!selSubject && !isTimerActive && <p className="mt-2 text-xs text-[var(--study-muted)]">{selectionSource === 'plan' ? <>Planından bir görev seç.<button type="button" className="study-open-tasks study-phone-only mx-auto mt-2" onClick={() => setTaskSheetOpen(true)}>Görev listesini aç</button></> : 'Başlamak için ders seç.'}</p>}
           </FocusTimer>
           {isTimerActive && !isRunning && !isBreak && !recovery && <div className="study-paused-utility flex justify-center pb-4">
             <FocusReset onOpen={stopTimerAlarm} />

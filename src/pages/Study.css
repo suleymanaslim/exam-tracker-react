@@ -375,31 +375,3 @@
 .qs-tally-summary strong { color: var(--study-ink); }
 @keyframes qs-bump { 40% { transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .qs-tally-add, .qs-goal-bar i { transition: none; } .qs-tally-add.is-bump strong { animation: none; } }
-
-/* Focus ring: today's progress before a session, the session's progress during it. */
-.study-ring { position: relative; width: clamp(200px, 18vw, 250px); aspect-ratio: 1; margin: 0 auto 18px; display: grid; place-items: center; }
-.study-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-.study-ring-track { fill: none; stroke: var(--study-soft, #edf2f8); stroke-width: 3.2; }
-.study-ring-fill { fill: none; stroke: #6e8dbd; stroke-width: 3.2; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.22,.61,.36,1); }
-.study-ring.is-session .study-ring-fill { stroke: var(--study-accent, #4269a8); transition-duration: .25s; }
-.study-ring.is-break .study-ring-fill { stroke: #3a8a63; }
-.study-ring-inner { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.study-ring .study-zen-clock { font-size: clamp(46px, 4.2vw, 62px); }
-.study-ring .study-zen-clock.has-hours { font-size: clamp(32px, 2.9vw, 44px); }
-.study-ring-caption { font-size: 12.5px; color: var(--study-muted, #7b899b); font-variant-numeric: tabular-nums; }
-@media (max-width: 767px) {
-  .study-ring { width: min(58vw, 230px); margin-bottom: 16px; }
-  .study-ring .study-zen-clock { font-size: clamp(42px, 12vw, 58px); }
-  .study-ring .study-zen-clock.has-hours { font-size: clamp(30px, 8vw, 42px); }
-}
-@media (prefers-reduced-motion: reduce) { .study-ring-fill { transition: none; } }
-
-/* Planlı / Serbest as a clear two-part switch */
-.study-source-picker { padding: 3px; border-radius: 11px; background: #f5f7fa; border: 1px solid #e3e9f0; }
-.study-source-picker button { border-radius: 8px; }
-.study-source-picker button.is-selected { background: #fff; color: #365c96; box-shadow: 0 1px 3px #1e2a3b1a; }
-
-/* In a focus session the ring grows into the freed space. */
-.study-workspace.is-focus .study-ring { width: clamp(240px, 26vw, 340px); }
-.study-workspace.is-focus .study-ring .study-zen-clock { font-size: clamp(56px, 5.6vw, 84px); }
-.study-workspace.is-focus .study-ring .study-zen-clock.has-hours { font-size: clamp(40px, 4vw, 60px); }
