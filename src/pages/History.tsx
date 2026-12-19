@@ -1,12 +1,14 @@
 import './SuitePages.css'
 import PageHeader from '../components/PageHeader'
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
+import EmptyPreview from '../components/EmptyPreview'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import Swal from 'sweetalert2'
 import {
   History as HistoryIcon, Pencil, Trash2, Check,
-  Clock, Shield, Globe, BookOpen, Calculator, Target
+  Clock, Shield, Globe, BookOpen, Calculator, Target, Play
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import { useAdminStore } from '../lib/adminStore'
 import { recordedMinutes } from '../lib/timerRecovery'
@@ -336,9 +338,9 @@ export default function History() {
       {/* Table */}
       <div className="flex-1 min-h-0 rounded-2xl border border-[#e3e9f0] bg-white overflow-hidden flex flex-col">
         <div className="overflow-x-auto flex-1 flex flex-col">
-          <div className="min-w-[700px] flex-1 flex flex-col">
+          <div className={`${!loading && !error && sessions.length === 0 ? '' : 'min-w-[700px]'} flex-1 flex flex-col`}>
             {/* Header row */}
-            <div className="grid grid-cols-[36px_1fr_1fr_90px_80px_90px_60px] gap-3 px-4 py-2.5 border-b border-[#e3e9f0] bg-[#f8fafc] text-[12px] font-semibold uppercase tracking-wider text-[#718096] shrink-0">
+            <div className="history-head-row grid grid-cols-[36px_1fr_1fr_90px_80px_90px_60px] gap-3 px-4 py-2.5 border-b border-[#e3e9f0] bg-[#f8fafc] text-[12px] font-semibold uppercase tracking-wider text-[#718096] shrink-0">
           <span></span>
           <span>Ders / Deneme</span>
           <span>Kaynak</span>
@@ -350,12 +352,15 @@ export default function History() {
 
         {/* Rows */}
         <div className="flex-1 overflow-y-auto">
-          {sessions.length === 0 ? (
+          {sessions.length === 0 ? (loading || error ? (
             <div className="flex flex-col items-center justify-center h-full text-[#718096] text-[15px]">
               <Clock className="h-8 w-8 mb-2 opacity-40" />
-              {loading ? 'Yükleniyor…' : error ? 'Kayıtlar yüklenemedi.' : 'Henüz çalışma kaydı yok.'}
+              {loading ? 'Yükleniyor…' : 'Kayıtlar yüklenemedi.'}
             </div>
           ) : (
+            <EmptyPreview variant="table" className="h-full rounded-none border-0 history-empty" title="Henüz çalışma kaydı yok" text="Çalışma sayacıyla ya da “Çalışma ekle” ile kaydettiğin her oturum burada tarih tarih listelenir."
+              action={<Link to="/study" className="page-btn is-primary"><Play className="h-4 w-4" />Çalışma başlat</Link>} />
+          )) : (
             grouped.map(([date, dateSessions]) => (
               <div key={date}>
                 {/* Date group header */}

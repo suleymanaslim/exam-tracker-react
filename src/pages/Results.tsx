@@ -3,6 +3,7 @@ import PageHeader from '../components/PageHeader'
 import './Results.css'
 import { examHasPoints, examScoreLabel } from '../lib/examTemplates'
 import { useEffect, useState, useMemo, useRef, type CSSProperties } from 'react'
+import EmptyPreview from '../components/EmptyPreview'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import PageLoader from '../components/PageLoader'
@@ -410,10 +411,8 @@ export default function Results() {
               {resultGroups.map(group => <button type="button" key={group.examId} aria-pressed={listExamFilter === group.examId} className={listExamFilter === group.examId ? 'is-selected' : ''} style={{ '--exam-color': group.exam?.color || '#94a3b8' } as CSSProperties} onClick={() => setListExamFilter(group.examId)}><i aria-hidden="true" />{group.exam?.name || 'Bilinmeyen sınav'} <span>{group.results.length}</span></button>)}
             </div>}
             {finalizedResults.length === 0 ? (
-              <div className="py-12 text-center text-[#718096] flex flex-col items-center">
-                <Award className="h-12 w-12 opacity-20 mb-3" />
-                <p>Henüz tamamlanmış sınav sonucu bulunmuyor.</p>
-              </div>
+              <EmptyPreview variant="cards" title="İlk denemeni ekle" text="Deneme sonuçlarını girdiğinde netlerinin ders ders nasıl değiştiğini burada görürsün."
+                action={!pendingMock && <button type="button" className="page-btn is-primary" onClick={() => { setShowForm(true); setFormStep(0); setFormError(''); setEditingResultId(null); setFormTitle(''); setFormExamId(''); setFormScores({}) }}><Plus className="h-4 w-4" />Sonuç ekle</button>} />
             ) : visibleGroups.map(group => (
               <section key={group.examId} className="results-exam-group" style={{ '--exam-color': group.exam?.color || '#94a3b8' } as CSSProperties} aria-labelledby={`results-group-${group.examId}`}>
                 <header className="results-exam-group-head">

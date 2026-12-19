@@ -1,8 +1,10 @@
 import './Stats.css'
 import QuestionProgress from '../components/QuestionProgress'
 import { useEffect, useMemo, useState } from 'react'
+import EmptyPreview from '../components/EmptyPreview'
 import PageHeader from '../components/PageHeader'
-import { ChevronLeft, ChevronRight, BarChart3 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, BarChart3, Play } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
 import { localDayKey, mondayOf, weekBounds } from '../lib/statsPeriod'
@@ -58,7 +60,7 @@ export default function Stats() {
     <PageHeader icon={BarChart3} title="İstatistikler" meta={<span aria-live="polite">{period === 'all' ? 'İlk çalışma kaydından bugüne' : `${date(start)} – ${date(last)}`}</span>}><div className="analytics-period" aria-label="Dönem">{(['all', 'week'] as const).map(p => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p === 'all' ? 'Tüm zamanlar' : 'Haftalık'}</button>)}</div></PageHeader>
     {period === 'week' && <div className="analytics-dates"><div><button onClick={() => shift(-1)} aria-label="Önceki hafta"><ChevronLeft size={18} /></button><input type="date" aria-label="Hafta seç" value={week} onChange={e => { if (e.target.value) setWeek(localDayKey(mondayOf(new Date(`${e.target.value}T00:00:00`)))) }} /><button onClick={() => shift(1)} aria-label="Sonraki hafta"><ChevronRight size={18} /></button><button onClick={() => setWeek(localDayKey(mondayOf(new Date())))}>Bu hafta</button></div></div>}
     <QuestionProgress week={period === 'week' ? week : null} />
-    {loading ? <div className="analytics-state" role="status">İstatistikler yükleniyor…</div> : <>
+    {loading ? <div className="analytics-state" role="status">İstatistikler yükleniyor…</div> : data.selected.length === 0 ? <EmptyPreview variant="bars" title={period === 'week' ? 'Bu hafta henüz çalışma kaydı yok' : 'Grafiklerin ilk çalışmandan sonra dolar'} text="Her oturum süre, gün ve ders dağılımı olarak buraya eklenir." action={<Link to="/study" className="page-btn is-primary"><Play size={16} />Çalışma başlat</Link>} /> : <>
     <section className="analytics-kpis">{[
       ['Toplam süre', minutesLabel(data.total), period === 'week' && difference !== null && data.days > 0 ? `${difference >= 0 ? '+' : '−'}${minutesLabel(Math.abs(difference))} · önceki haftanın aynı günleri` : `${data.selected.length} oturum`],
       ['Çalışılan gün', `${data.active} / ${data.days}`, 'Geçen takvim günleri'],
