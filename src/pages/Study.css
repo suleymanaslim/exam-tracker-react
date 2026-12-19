@@ -35,7 +35,7 @@
   color: var(--study-ink);
   font-family: 'Source Sans 3', Arial, sans-serif;
 }
-.study-header { flex-shrink: 0; padding: 2px 1px; }
+.study-header { flex-shrink: 0; }
 .study-workspace {
   display: grid;
   grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
@@ -156,7 +156,7 @@
 .study-button-secondary:hover, .study-icon-button:hover, .study-utility:hover { color: var(--study-ink); background: var(--study-soft); }
 .study-icon-button { width: 32px; height: 32px; color: var(--study-muted); }
 .study-utility { min-height: 34px; padding: 6px 9px; color: var(--study-muted); font-size: 12px; }
-.study-focus-reset { border-color: transparent; }
+.study-paused-utility .study-focus-reset { border-color: transparent; }
 .study-paused-utility .study-focus-reset { min-height: 28px; font-size: 11px; }
 .study-page :is(button, select, input):disabled { opacity: .45; cursor: not-allowed; }
 .study-page :is(button, input, select, a, summary):focus-visible { outline: 2px solid var(--study-accent); outline-offset: 3px; }
@@ -219,7 +219,6 @@
   .study-zen-clock.has-hours { font-size: clamp(42px, 11vw, 72px); }
   .study-source-picker, .study-segments { flex: 1; }
   .study-source-picker button, .study-segments button { flex: 1; }
-  .study-header .study-button { min-height: 32px; padding: 6px 8px; font-size: 12px; }
   .study-reset-actions { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .study-page *, .study-save-dialog * { transition: none !important; } }
