@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import PageHeader from '../components/PageHeader'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight, BookOpenCheck, Bot, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, ClipboardCopy, Clock3,
@@ -147,13 +148,7 @@ export default function WeeklyReview() {
   const t = review?.totals
   return (
     <div className="weekly-plan wr-page">
-      <header className="plan-header">
-        <div>
-          <p className="plan-eyebrow">YALNIZCA ADMİN</p>
-          <h1>Haftalık Değerlendirme</h1>
-          <p>Kişinin haftasını gün gün gör, her güne yorum yaz, sonra özel plan PDF’iyle birlikte Claude’a gönderip gelecek haftanın programını çıkar.</p>
-        </div>
-      </header>
+      <PageHeader icon={ListChecks} title="Haftalık Değerlendirme" meta="Yalnızca admin · Kişinin haftasını gün gün gör, her güne yorum yaz, sonra gelecek haftanın programını çıkar." />
 
       <section className="admin-tool-person" aria-label="Kişi seçimi">
         <label>Kişi

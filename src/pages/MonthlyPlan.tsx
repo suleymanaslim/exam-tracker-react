@@ -1,5 +1,6 @@
 import './MonthlyPlan.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import PageHeader from '../components/PageHeader'
 import { Link, Navigate } from 'react-router-dom'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, LockKeyhole, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import Swal from 'sweetalert2'
@@ -107,7 +108,7 @@ export default function MonthlyPlan() {
   if (!activePlan) return <Navigate to="/" replace />
   if (loadedOwner !== ownerId) return <p className="monthly-muted p-5">Aylık plan yükleniyor…</p>
   return <div className="monthly-page">
-    <header className="monthly-heading"><div><p className="monthly-eyebrow">{canEdit ? 'AYLIK HEDEFLERİN' : <><LockKeyhole size={12} /> SALT OKUNUR</>}</p><h1><CalendarDays size={24} /> Aylık plan</h1><p>{canEdit ? 'Hangi dersin hangi konusu, hangi ay bitecek?' : `${activePlan.owner_name} tarafından paylaşılan aylık hedefler.`}</p>{canEdit && impersonatedUserId && <p>Bu plan kendi admin hesabına aittir.</p>}</div>{canEdit && <Link to="/topics" className="monthly-button">Konu listesine git</Link>}</header>
+    <PageHeader icon={CalendarDays} title="Aylık plan" meta={canEdit ? <>Hangi dersin hangi konusu, hangi ay bitecek?{impersonatedUserId && ' Bu plan kendi admin hesabına aittir.'}</> : <><LockKeyhole size={12} className="inline align-[-1px]" /> Salt okunur · {activePlan.owner_name} tarafından paylaşılan aylık hedefler.</>}>{canEdit && <Link to="/topics" className="page-btn">Konu listesine git</Link>}</PageHeader>
     {plans.length > 1 && <label className="monthly-owner-select">Görüntülenen plan<select value={ownerId} disabled={busy} onChange={event => { setSelectedOwner(event.target.value); setSelected([]); setNote(''); setMessage('') }}>{plans.map(plan => <option key={plan.plan_owner_id} value={plan.plan_owner_id}>{plan.can_edit ? 'Kendi aylık planım' : `${plan.owner_name} · Paylaşılan plan`}</option>)}</select></label>}
     {error && <div className="monthly-error" role="alert">{error}<button type="button" className="monthly-button" disabled={busy || loadingData} onClick={() => void load(ownerId, canEdit)}><RefreshCw size={14} /> Tekrar dene</button></div>}
     {canEdit && !error && !agsSource && <p className="monthly-source-notice">AGS konularını planlamak için önce <Link to="/topics">Konu Takibi’nden AGS listeni seç</Link>.</p>}

@@ -1,6 +1,7 @@
 import './Stats.css'
 import QuestionProgress from '../components/QuestionProgress'
 import { useEffect, useMemo, useState } from 'react'
+import PageHeader from '../components/PageHeader'
 import { ChevronLeft, ChevronRight, BarChart3 } from 'lucide-react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
@@ -54,8 +55,8 @@ export default function Stats() {
   const difference = data.previous === null ? null : data.total - data.previous
   if (error) return <div className="analytics-state" role="alert"><p>{error}</p><button onClick={() => setRetry(r => r + 1)}>Tekrar dene</button></div>
   return <main className="analytics">
-    <header className="analytics-header"><h1><BarChart3 size={24} /> İstatistikler</h1><div className="analytics-period" aria-label="Dönem">{(['all', 'week'] as const).map(p => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p === 'all' ? 'Tüm zamanlar' : 'Haftalık'}</button>)}</div></header>
-    <div className="analytics-dates"><p aria-live="polite">{period === 'all' ? 'İlk çalışma kaydından bugüne' : `${date(start)} – ${date(last)}`}</p>{period === 'week' && <div><button onClick={() => shift(-1)} aria-label="Önceki hafta"><ChevronLeft size={18} /></button><input type="date" aria-label="Hafta seç" value={week} onChange={e => { if (e.target.value) setWeek(localDayKey(mondayOf(new Date(`${e.target.value}T00:00:00`)))) }} /><button onClick={() => shift(1)} aria-label="Sonraki hafta"><ChevronRight size={18} /></button><button onClick={() => setWeek(localDayKey(mondayOf(new Date())))}>Bu hafta</button></div>}</div>
+    <PageHeader icon={BarChart3} title="İstatistikler" meta={<span aria-live="polite">{period === 'all' ? 'İlk çalışma kaydından bugüne' : `${date(start)} – ${date(last)}`}</span>}><div className="analytics-period" aria-label="Dönem">{(['all', 'week'] as const).map(p => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p === 'all' ? 'Tüm zamanlar' : 'Haftalık'}</button>)}</div></PageHeader>
+    {period === 'week' && <div className="analytics-dates"><div><button onClick={() => shift(-1)} aria-label="Önceki hafta"><ChevronLeft size={18} /></button><input type="date" aria-label="Hafta seç" value={week} onChange={e => { if (e.target.value) setWeek(localDayKey(mondayOf(new Date(`${e.target.value}T00:00:00`)))) }} /><button onClick={() => shift(1)} aria-label="Sonraki hafta"><ChevronRight size={18} /></button><button onClick={() => setWeek(localDayKey(mondayOf(new Date())))}>Bu hafta</button></div></div>}
     <QuestionProgress week={period === 'week' ? week : null} />
     {loading ? <div className="analytics-state" role="status">İstatistikler yükleniyor…</div> : <>
     <section className="analytics-kpis">{[

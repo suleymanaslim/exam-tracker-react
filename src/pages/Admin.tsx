@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import PageHeader from '../components/PageHeader'
 import { supabase } from '../lib/supabase'
 import { useAdminStore } from '../lib/adminStore'
 import { createClient, FunctionsHttpError } from '@supabase/supabase-js'
@@ -244,18 +245,13 @@ export default function Admin() {
 
   return (
     <div className="admin-page flex flex-col h-full gap-5 overflow-y-auto max-w-6xl mx-auto w-full pb-10">
-      <header className="admin-header">
-        <div>
-          <p className="admin-eyebrow">YÖNETİM</p>
-          <h1><ShieldCheck className="h-6 w-6" aria-hidden="true" /> Kullanıcı Yönetimi</h1>
-          <p className="admin-subtitle">Kullanıcıları yönet, planlarını incele ve gerektiğinde hesaplarına geçiş yap.</p>
-        </div>
+      <PageHeader icon={ShieldCheck} title="Kullanıcı Yönetimi" meta="Kullanıcıları yönet, planlarını incele ve gerektiğinde hesaplarına geçiş yap.">
         {impersonatedUserId && (
-          <button type="button" onClick={stopImpersonating} className="admin-stop-impersonate">
+          <button type="button" onClick={stopImpersonating} className="page-btn">
             <XCircle className="h-4 w-4" /> Kendi Hesabıma Dön
           </button>
         )}
-      </header>
+      </PageHeader>
 
       {visibilityLoadError && <div className="admin-visibility-notice" role="alert"><span>{visibilityLoadError}</span><button type="button" onClick={() => void loadProfiles()} disabled={loading}>Yeniden dene</button></div>}
 

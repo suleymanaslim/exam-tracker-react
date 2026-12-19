@@ -1,11 +1,12 @@
 import './SuitePages.css'
+import PageHeader from '../components/PageHeader'
 import './VideoPlan.css'
 import '../components/videoDesigns/videoDesigns.css'
 import { Link } from 'react-router-dom'
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
-import { Download, Printer, Settings, EyeOff, ChevronDown } from 'lucide-react'
+import { Download, Printer, Settings, EyeOff, ChevronDown, PlayCircle } from 'lucide-react'
 import Swal from 'sweetalert2'
 import { useAdminStore } from '../lib/adminStore'
 import FocusDesign from '../components/videoDesigns/FocusDesign'
@@ -769,14 +770,7 @@ export default function VideoPlan() {
   return (
     <div className="suite-page suite-videoplan flex flex-col gap-3 p-3 max-w-[1500px] mx-auto bg-slate-100 text-slate-900">
       {/* HEADER */}
-      <div className="video-plan-header">
-        <div>
-          <p className="suite-eyebrow">VİDEO PROGRAMIN</p>
-          <h1 className="text-lg font-semibold tracking-tight">Video planı</h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {selectedResId ? <span className="text-slate-700 font-medium">Ders seçili — “Video ekle” bu dersi ekler. Seçimi kaldırmak için derse tekrar dokunun.</span> : view === 'week' ? 'Karta dokun: izleme penceresi · noktalar/+1: hızlı işaretle · ⋮⋮ ile sürükleyip başka güne taşı.' : 'Satıra dokun: izleme penceresi · noktalar/+1: hızlı işaretle · ⋯: başka güne taşı, sırala, sil.'}
-          </p>
-        </div>
+      <PageHeader icon={PlayCircle} title="Video planı" meta={selectedResId ? <span className="text-slate-700 font-medium">Ders seçili — “Video ekle” bu dersi ekler. Seçimi kaldırmak için derse tekrar dokunun.</span> : view === 'week' ? 'Karta dokun: izleme penceresi · noktalar/+1: hızlı işaretle · ⋮⋮ ile sürükleyip başka güne taşı.' : 'Satıra dokun: izleme penceresi · noktalar/+1: hızlı işaretle · ⋯: başka güne taşı, sırala, sil.'}>
         <div className="video-plan-toolbar">
           <Link to="/questions" className="video-toolbar-link">Soru planı</Link>
           <div className="video-week-navigation" aria-label="Video planı haftası">
@@ -790,7 +784,7 @@ export default function VideoPlan() {
             { label: 'Veri (JSON)', icon: <Download size={16} />, onSelect: exportJSON },
           ]}><Download size={15} /> Dışa aktar <ChevronDown size={13} /></VideoActionMenu>
         </div>
-      </div>
+      </PageHeader>
 
       {loadError && <div className="video-load-error" role="alert">{loadError}<button type="button" onClick={() => userId && void loadData(userId)}>Tekrar dene</button></div>}
       <FocusDesign {...designProps} view={view} onViewChange={setView} weekRef={calendarRef} />

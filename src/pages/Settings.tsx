@@ -1,4 +1,5 @@
 import { examHasPoints } from '../lib/examTemplates'
+import PageHeader from '../components/PageHeader'
 import './SuitePages.css'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -467,22 +468,12 @@ export default function Settings() {
   return (
     <div className="suite-page suite-settings flex flex-col h-full gap-3">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between shrink-0 gap-3">
-        <div>
-          <p className="suite-eyebrow">ÇALIŞMA ALANINI DÜZENLE</p>
-          <h1 className="text-lg font-semibold text-[#24354a] flex items-center gap-2">
-            <SettingsIcon className="h-5 w-5 text-[#4269a8]" /> Ayarlar
-          </h1>
-          <p className="text-[14px] text-[#62748b]">Kaynakları yönet, Pomodoro ayarla, rapor indir.</p>
-        </div>
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <button onClick={handleSeed} disabled={seeding}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[14px] font-medium text-emerald-700 hover:bg-emerald-100 transition-all disabled:opacity-50">
-            <Database className="h-3.5 w-3.5 shrink-0" />
-            <span className="break-words">{seeding ? 'Yükleniyor...' : seedDone ? '✓ Tamamlandı!' : 'İndeks Akademi Kaynakları Yükle'}</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader icon={SettingsIcon} title="Ayarlar" meta="Kaynakları yönet, Pomodoro ayarla, rapor indir.">
+        <button onClick={handleSeed} disabled={seeding} className="page-btn">
+          <Database className="h-4 w-4 shrink-0" />
+          <span className="break-words">{seeding ? 'Yükleniyor...' : seedDone ? '✓ Tamamlandı!' : 'İndeks Akademi Kaynakları Yükle'}</span>
+        </button>
+      </PageHeader>
 
       {/* Tabs */}
       <div className="flex overflow-x-auto gap-1.5 shrink-0 pb-2 md:pb-0">

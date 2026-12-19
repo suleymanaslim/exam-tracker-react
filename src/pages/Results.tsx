@@ -1,4 +1,5 @@
 import './SuitePages.css'
+import PageHeader from '../components/PageHeader'
 import './Results.css'
 import { examHasPoints, examScoreLabel } from '../lib/examTemplates'
 import { useEffect, useState, useMemo, useRef, type CSSProperties } from 'react'
@@ -332,25 +333,16 @@ export default function Results() {
 
   return (
     <div className="suite-page suite-results flex flex-col h-full gap-4 pb-4">
-      <div className="flex flex-col md:flex-row md:items-center justify-between shrink-0 gap-3">
-        <div>
-          <p className="suite-eyebrow">GELİŞİMİNİ TAKİP ET</p>
-          <h1 className="text-2xl font-semibold text-[#24354a] flex items-center gap-2">
-            <Award className="h-6 w-6 text-[#4269a8]" /> Denemeler
-          </h1>
-          <p className="text-[15px] text-[#62748b] mt-1">Sınav ve deneme sonuçlarını kaydet, gelişimini takip et.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-          <button type="button" onClick={() => void exportAllResults()} disabled={exporting || saving || !userId} title="Tüm denemeleri, taslakları ve süre kayıtlarını JSON olarak indir" className="border border-[#e3e9f0] bg-white hover:bg-[#f8fafc] text-[#4269a8] font-medium text-sm px-4 py-2 rounded-lg transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait" aria-busy={exporting}>
-            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {exporting ? 'Hazırlanıyor…' : 'JSON İndir'}
-          </button>
-          {!pendingMock && <button onClick={() => { setShowForm(!showForm); setFormStep(0); setFormError(''); if (!showForm) { setEditingResultId(null); setFormTitle(''); setFormExamId(''); setFormScores({}) } }} className="bg-[#4269a8] hover:bg-blue-600 text-white font-medium text-sm px-4 py-2 rounded-lg transition-all flex items-center gap-2 self-start md:self-auto">
-            {showForm ? <List className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showForm ? 'Listeye Dön' : 'Yeni Sonuç Ekle'}
-          </button>}
-        </div>
-      </div>
+      <PageHeader icon={Award} title="Denemeler" meta="Sınav ve deneme sonuçlarını kaydet, gelişimini takip et.">
+        <button type="button" onClick={() => void exportAllResults()} disabled={exporting || saving || !userId} title="Tüm denemeleri, taslakları ve süre kayıtlarını JSON olarak indir" className="page-btn" aria-busy={exporting}>
+          {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          {exporting ? 'Hazırlanıyor…' : 'JSON İndir'}
+        </button>
+        {!pendingMock && <button onClick={() => { setShowForm(!showForm); setFormStep(0); setFormError(''); if (!showForm) { setEditingResultId(null); setFormTitle(''); setFormExamId(''); setFormScores({}) } }} className="page-btn is-primary">
+          {showForm ? <List className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          {showForm ? 'Listeye Dön' : 'Yeni Sonuç Ekle'}
+        </button>}
+      </PageHeader>
 
       {!showForm && (
         <div className="flex overflow-x-auto gap-2 shrink-0 border-b border-[#e3e9f0] pb-2">

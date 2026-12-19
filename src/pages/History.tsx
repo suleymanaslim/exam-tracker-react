@@ -1,4 +1,5 @@
 import './SuitePages.css'
+import PageHeader from '../components/PageHeader'
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import Swal from 'sweetalert2'
@@ -227,13 +228,7 @@ export default function History() {
   return (
     <div className="suite-page suite-history flex flex-col h-full gap-3">
       {/* Header */}
-      <div className="shrink-0">
-        <p className="suite-eyebrow">ÇALIŞMA ARŞİVİN</p>
-          <h1 className="text-lg font-semibold text-[#24354a] flex items-center gap-2">
-          <HistoryIcon className="h-5 w-5 text-[#4269a8]" /> Çalışma Geçmişi
-        </h1>
-        <p className="text-[14px] text-[#62748b]">Tüm çalışma kayıtlarını incele, ders/kaynak düzenle veya sil.</p>
-      </div>
+      <PageHeader icon={HistoryIcon} title="Çalışma Geçmişi" meta="Tüm çalışma kayıtlarını incele, ders/kaynak düzenle veya sil." />
 
       {error && <div role="alert" className="question-error">{error}<button onClick={() => ownerRef.current && void loadHistory(ownerRef.current)}>Tekrar dene</button></div>}
 

@@ -4,8 +4,8 @@
 .vd{display:flex;flex-direction:column;gap:12px;min-width:0}
 :where(.vd) button{font-family:inherit;color:inherit}
 .vd h2{margin:0;font-size:15px;font-weight:650}
-.vd-primary{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px;border:0;border-radius:8px;background:#24354a;color:#fff!important;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.vd-primary:hover{background:#3a4f6b}
+.vd-primary{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px;border:0;border-radius:8px;background:#365c96;color:#fff!important;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.vd-primary:hover{background:#2f5287}
 .vd-ghost{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #cfe3d8;border-radius:9px;background:#f1f8f4;color:var(--vd-green)!important;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .vd-ghost:hover{background:#e3f1e9}
 .vd-link{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--vd-blue)!important;font-size:12px;font-weight:600;cursor:pointer}

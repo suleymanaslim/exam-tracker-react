@@ -1,4 +1,5 @@
 import './SuitePages.css'
+import PageHeader from '../components/PageHeader'
 import SharedAgsTopics from '../components/SharedAgsTopics'
 import AgsTopicSourceChoice from '../components/AgsTopicSourceChoice'
 import { useAgsTopicSource } from '../lib/useAgsTopicSource'
@@ -155,13 +156,7 @@ export default function Topics() {
   return (
     <div className="suite-page suite-topics flex flex-col h-full gap-3">
       {/* Header */}
-      <div className="shrink-0">
-        <p className="suite-eyebrow">ADIM ADIM İLERLE</p>
-          <h1 className="text-lg font-semibold text-[#24354a] flex items-center gap-2">
-          <BookMarked className="h-5 w-5 text-[#4269a8]" /> Konu Takibi
-        </h1>
-        <p className="text-[14px] text-[#62748b]">Sınavlarına göre konuları gir, tamamlandıkça işaretle.</p>
-      </div>
+      <PageHeader icon={BookMarked} title="Konu Takibi" meta="Sınavlarına göre konuları gir, tamamlandıkça işaretle." />
 
       {/* Exam accordion list */}
       <div className="flex-1 min-h-0 overflow-y-auto space-y-3">

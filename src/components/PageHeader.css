@@ -1,0 +1,20 @@
+.page-header{display:flex;align-items:center;gap:12px;flex-shrink:0;min-height:68px;padding:12px 16px;background:#fff;border:1px solid #e3e9f0;border-radius:14px;font-family:'Source Sans 3',Arial,sans-serif}
+.page-header-icon{display:grid;place-items:center;width:40px;height:40px;flex-shrink:0;border-radius:11px;background:#edf2f8;color:#365c96}
+.page-header-text{min-width:0;flex:1}
+.page-header h1.page-header-title{margin:0;font-size:19px;line-height:1.25;font-weight:600;color:#24354a;letter-spacing:-.1px}
+.page-header p.page-header-meta{margin:2px 0 0;font-size:13px;line-height:1.4;color:#7b899b}
+.page-header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+
+/* Button rule: one primary (navy) per page, white secondary, green only for a done state. */
+.page-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid #e3e9f0;background:#fff;color:#365c96;font-size:13.5px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background .12s,border-color .12s}
+.page-btn:hover{background:#f5f7fa;border-color:#d5dfeb}
+.page-btn.is-primary{background:#365c96;border-color:#365c96;color:#fff}.page-btn.is-primary:hover{background:#2f5287}
+.page-btn:disabled{opacity:.5;cursor:not-allowed}
+.page-btn:focus-visible{outline:2px solid #4269a8;outline-offset:2px}
+
+@media(max-width:640px){
+  .page-header{flex-wrap:wrap;padding:12px;gap:10px}
+  .page-header-icon{width:36px;height:36px}
+  .page-header h1.page-header-title{font-size:17px}
+  .page-header-actions{width:100%;justify-content:flex-start}
+}

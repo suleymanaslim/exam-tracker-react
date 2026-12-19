@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import PageHeader from '../components/PageHeader'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import {
@@ -296,13 +297,7 @@ export default function WeeklyPlanImport() {
 
   return (
     <div className="weekly-plan wpi-page">
-      <header className="plan-header">
-        <div>
-          <p className="plan-eyebrow">YALNIZCA ADMİN</p>
-          <h1>Haftalık Plan Yükle</h1>
-          <p>Video ve soru planını JSON olarak yükle, ya da önceki haftalara göre i+1 / i+2 / i+3 öneri al. Her ders için ne kaldığı yanında görünür.</p>
-        </div>
-      </header>
+      <PageHeader icon={FileJson} title="Haftalık Plan Yükle" meta="Yalnızca admin · Video ve soru planını JSON olarak yükle ya da önceki haftalara göre i+1 / i+2 / i+3 öneri al." />
 
       <section className="admin-tool-person" aria-label="Kişi seçimi">
         <label>Kişi

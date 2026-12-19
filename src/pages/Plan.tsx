@@ -1,4 +1,5 @@
 import './Plan.css'
+import PageHeader from '../components/PageHeader'
 import { localDayKey } from '../lib/statsPeriod'
 import { findWeeklyPlans } from '../lib/weeklyPlanDates'
 import { useEffect, useState, useMemo, type CSSProperties } from 'react'
@@ -367,8 +368,7 @@ export default function Plan() {
 
   return (
     <div className="weekly-plan">
-      <header className="plan-header">
-        <div><p className="plan-eyebrow">HAFTANI DÜZENLE</p><h1>Haftalık Plan</h1><p>Çalışmalarını gün gün planla, hedeflerine yer aç.</p></div>
+      <PageHeader icon={Calendar} title="Haftalık Plan" meta="Çalışmalarını gün gün planla, hedeflerine yer aç.">
         <div className="plan-actions">
           <button type="button" onClick={() => void handleCopyLastWeek()}><Copy size={16} />Geçen haftayı kopyala</button>
           <details className="plan-more">
@@ -376,7 +376,7 @@ export default function Plan() {
             <div className="plan-more-menu"><button type="button" onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; void loadExamplePlan() }}><Database size={16} />Örnek planı yükle</button></div>
           </details>
         </div>
-      </header>
+      </PageHeader>
 
       <section className="plan-toolbar" aria-label="Hafta seçimi">
         <div className="plan-week-picker">

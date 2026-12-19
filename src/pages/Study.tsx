@@ -2,6 +2,7 @@ import './Study.css'
 import { usePomodoroPreferences } from '../lib/usePomodoroPreferences'
 import { selectedPomodoro, pomodoroChoices, pomodoroMode } from '../lib/pomodoroPresets'
 import { useEffect, useMemo, useState } from 'react'
+import PageHeader from '../components/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import { VIDEO_PLAN_COLUMNS } from '../lib/videoPlanData'
@@ -9,7 +10,7 @@ import { useTimerStore } from '../lib/timerStore'
 import { saveTimerSession } from '../lib/useGlobalTimer'
 import { recoveryFor, isCountUp, recordedMinutes, canContinueRecovery } from '../lib/timerRecovery'
 import Swal from 'sweetalert2'
-import { Plus } from 'lucide-react'
+import { Plus, Timer } from 'lucide-react'
 import { useAdminStore } from '../lib/adminStore'
 import FocusReset from '../components/FocusReset'
 import { playlistURL } from '../lib/playlist'
@@ -555,13 +556,12 @@ export default function Study({ mockExam = false }: { mockExam?: boolean }) {
 
   return (
     <div className={`study-page ${(mockExam ? !!mockActive : isTimerActive) ? 'is-zen' : ''}`}>
-      <header className="study-header flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Çalışma alanı</h1>
-        {!mockExam && !isTimerActive && <div className="flex flex-wrap items-center gap-2">
+      <PageHeader icon={Timer} className="study-header" title="Çalışma alanı" meta={savedTodayMinutes > 0 ? `Bugün ${formatDuration(savedTodayMinutes)} çalıştın` : 'Bugünkü planından bir görevle başla'}>
+        {!mockExam && !isTimerActive && <>
           <FocusReset onOpen={() => { stopTimerAlarm(); if (isRunning && phase === 'focus') pauseTimer() }} />
-          <button type="button" className="study-button study-button-secondary" onClick={() => setShowManualModal(true)}><Plus size={14} /> Çalışma ekle</button>
-        </div>}
-      </header>
+          <button type="button" className="page-btn" onClick={() => setShowManualModal(true)}><Plus size={15} /> Çalışma ekle</button>
+        </>}
+      </PageHeader>
 
       {recovery && <div className="study-recovery-banner flex flex-wrap items-center justify-between gap-2" role="status"><span>Önceki oturumun onay bekliyor.</span><button type="button" className="study-utility" onClick={() => useTimerStore.setState({ recovery: { ...recovery } })}>Oturumu değerlendir</button></div>}
 
