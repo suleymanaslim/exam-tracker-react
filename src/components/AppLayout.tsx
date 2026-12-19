@@ -6,7 +6,7 @@ import '@fontsource/source-sans-3/latin-600.css'
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Suspense, useState, useEffect } from 'react'
 import {
-  LayoutDashboard, Calendar, CalendarDays, Timer, History,
+  LayoutDashboard, Calendar, Timer, History,
   BarChart3, Settings,
   BookMarked, Award, PlayCircle, BookOpenCheck
 } from 'lucide-react'
@@ -14,9 +14,9 @@ import { supabase } from '../lib/supabase'
 import { preloadRoute } from '../lib/routes'
 import RouteBoundary from './RouteBoundary'
 import AppSidebar from './AppSidebar'
+import MobileTabBar from './MobileTabBar'
 import { useTimerStore } from '../lib/timerStore'
 import { useAdminStore } from '../lib/adminStore'
-import { ShieldAlert } from 'lucide-react'
 import { useMonthlyPlanAccess } from '../lib/useMonthlyPlanAccess'
 import PageLoader from './PageLoader'
 import { useMockExamRuntime } from '../lib/useMockExamRuntime'
@@ -37,15 +37,6 @@ const navItems = [
   { href: '/settings',  label: 'Ayarlar',        icon: Settings },
 ]
 
-// Mobilden kaldırılan sayfalar: Konular, Geçmiş
-const mobileNavItems = [
-  { href: '/',          label: 'Ana Sayfa',     icon: LayoutDashboard },
-  { href: '/study',     label: 'Çalış',         icon: Timer },
-  { href: '/results',   label: 'Denemeler',     icon: Award },
-  { href: '/videos',    label: 'Videolar',      icon: PlayCircle },
-  { href: '/stats',     label: 'İstatistik',    icon: BarChart3 },
-  { href: '/settings',  label: 'Ayarlar',       icon: Settings },
-]
 
 function MockRuntime({ ownerId }: { ownerId: string | null }) {
   useMockExamRuntime(ownerId)
@@ -143,41 +134,12 @@ export default function AppLayout({ userId }: { userId: string }) {
           </div>
         )}
         <MockExamBadge />
-        <div className="app-route flex-1 overflow-auto p-4 md:p-5 pb-20 md:pb-5">
+        <div className="app-route flex-1 overflow-auto p-4 md:p-5 pb-24 md:pb-5">
           <RouteBoundary key={location.pathname}><Suspense fallback={<PageLoader />}>{contextReady ? <Outlet key={impersonatedUserId || userId} /> : <PageLoader label="Hesap yükleniyor" />}</Suspense></RouteBoundary>
         </div>
       </main>
 
-      {/* ── Mobile Bottom Navigation ──────────────────────────────── */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 app-mobile-nav flex items-center justify-around px-1 py-1.5 z-50" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 6px)' }}>
-        {mobileNavItems.map((item) => {
-          const isActive = navPath === item.href
-          return (
-            <Link
-              key={item.href}
-              to={item.href} onMouseEnter={() => preloadRoute(item.href)} onFocus={() => preloadRoute(item.href)}
-              className={`flex flex-col items-center justify-center gap-1 px-1 rounded-xl transition-all min-w-0 flex-1 h-12 ${
-                isActive ? 'text-[#4269a8] bg-[#edf2f8]' : 'text-[#617187] hover:text-[#4269a8]'
-              }`}
-            >
-              <item.icon className="h-5 w-5 shrink-0" />
-              <span className="text-[10px] font-semibold leading-none text-center whitespace-nowrap">{item.label}</span>
-            </Link>
-          )
-        })}
-        {!isAdmin && monthlyPlans.length > 0 && <Link to="/monthly-plan" className={`flex flex-col items-center justify-center gap-1 px-1 rounded-xl transition-all min-w-0 flex-1 h-12 ${location.pathname === '/monthly-plan' ? 'text-[#4269a8] bg-[#edf2f8]' : 'text-[#617187]'}`}><CalendarDays className="h-5 w-5 shrink-0" /><span className="text-[10px] font-semibold leading-none whitespace-nowrap">Aylık Plan</span></Link>}
-        {isAdmin && (
-          <Link
-            to="/admin"
-            className={`flex flex-col items-center justify-center gap-1 px-1 rounded-xl transition-all min-w-0 flex-1 h-12 ${
-              location.pathname === '/admin' ? 'text-[#4269a8] bg-[#edf2f8]' : 'text-[#617187]'
-            }`}
-          >
-            <ShieldAlert className="h-5 w-5 shrink-0" />
-            <span className="text-[10px] font-semibold leading-none text-center whitespace-nowrap">Admin</span>
-          </Link>
-        )}
-      </nav>
+      <MobileTabBar navPath={navPath} isAdmin={isAdmin} canViewMonthlyPlan={canViewMonthlyPlan} onLogout={handleLogout} />
     </div>
   )
 }
