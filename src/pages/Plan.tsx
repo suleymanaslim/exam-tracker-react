@@ -3,6 +3,8 @@ import PageHeader from '../components/PageHeader'
 import { localDayKey } from '../lib/statsPeriod'
 import { findWeeklyPlans } from '../lib/weeklyPlanDates'
 import { useEffect, useState, useMemo, type CSSProperties } from 'react'
+import { PALETTE } from '../components/dashboard/model'
+import { videoCardNames } from '../lib/videoPresentation'
 import { supabase, getCurrentUser } from '../lib/supabase'
 import {
   Calendar, Plus, Trash2, Copy, ChevronLeft, ChevronRight, Clock,
@@ -161,6 +163,8 @@ export default function Plan() {
       subject_id: res?.subject_id || null,
       resource_id: v.resource_id,
       title: v.completion_week ? `${cleanName} · 1 video izlendi` : `${cleanName} ${v.video_count}`,
+      videoCount: v.completion_week ? 1 : v.video_count,
+      watchedNote: v.completion_week ? 'izlendi' : '',
       planned_minutes: v.completion_week ? 0 : v.video_count * (res?.avg_video_duration || 0),
       sort_order: -1,
       isVideo: true,
@@ -187,6 +191,19 @@ export default function Plan() {
 
   const getSubjectName = (id: string | null) => subjects.find(s => s.id === id)?.name ?? ''
   const getResourceName = (id: string | null) => resources.find(r => r.id === id)?.name ?? ''
+  // One colour per subject, shared by the day's band and its rows.
+  const subjectColor = (id: string | null) => { const index = subjects.findIndex(s => s.id === id); return index >= 0 ? PALETTE[index % PALETTE.length] : '' }
+  // Short names, as in the video plan: the subject as title, amount and source underneath.
+  const rowNames = (item: any) => {
+    const subject = getSubjectName(item.subject_id), resource = getResourceName(item.resource_id)
+    if (item.isVideo) {
+      const { label, resource: source } = videoCardNames(subject || resource, resource)
+      return { title: label, detail: [`${item.videoCount} video${item.watchedNote ? ` · ${item.watchedNote}` : ''}`, source].filter(Boolean).join(' · ') }
+    }
+    const title = (item.title && item.title !== subject ? item.title : '') || subject || 'Çalışma'
+    const detail = [title !== subject ? subject : '', resource && resource !== subject && resource !== title ? resource : ''].filter(Boolean).join(' · ')
+    return { title, detail }
+  }
 
   // Add item
   const handleAdd = async () => {
@@ -405,15 +422,19 @@ export default function Plan() {
       <div className="plan-grid">
         <section className="plan-card plan-day-content" id="plan-day-content" role="tabpanel" aria-labelledby={`plan-tab-${selectedDay}`}>
           <div className="plan-card-head"><div><p className="plan-eyebrow">GÜNLÜK PROGRAM</p><h2>{dayNames[selectedDay - 1]} <small className="plan-head-date">{formatDateTR(daySummaries[selectedDay - 1].date)}</small></h2></div><span className="plan-total"><Clock size={15} />{planDuration(dayTotalMin)}</span></div>
+          {selectedDay !== offDay && dayTotalMin > 0 && <div className="plan-timeline" aria-label={`Günün dağılımı: ${dayItems.filter(item => item.planned_minutes > 0).map(item => `${rowNames(item).title} ${planDuration(item.planned_minutes)}`).join(', ')}`} role="img">
+            {dayItems.filter(item => item.planned_minutes > 0).map(item => <span key={item.id} style={{ flexGrow: item.planned_minutes, background: subjectColor(item.subject_id) || '#7188a7' }} title={`${rowNames(item).title} · ${planDuration(item.planned_minutes)}`}>{rowNames(item).title}</span>)}
+          </div>}
           <div className="plan-list">{selectedDay === offDay ? <div className="plan-empty"><Calendar size={28} /><h3>Dinlenme günü</h3><p>Bugün kendine zaman ayır.</p></div> : dayItems.length === 0 ? <div className="plan-empty"><Calendar size={28} /><h3>Günün planı henüz boş</h3><p>Sağdaki formdan ders ekleyebilir veya geçen haftayı kopyalayabilirsin.</p></div> : dayItems.map((item, index) => {
             const exam = getExamForSubject(item.subject_id); const video = !!(item as any).isVideo; const Icon = video ? PlayCircle : examIcons[exam?.name || ''] || Target
-            const color = exam?.color || '#7188a7'
+            const color = subjectColor(item.subject_id) || exam?.color || '#7188a7'
+            const names = rowNames(item)
             return <div key={item.id} className="plan-row" style={{ '--row-color': color } as CSSProperties}>
               <span className="plan-row-index">{String(index + 1).padStart(2, '0')}</span>
               <span className="plan-row-icon"><Icon size={18} /></span>
-              <div className="plan-row-copy"><strong>{item.title || getSubjectName(item.subject_id) || 'Çalışma'}</strong><span>{[item.title ? getSubjectName(item.subject_id) : '', getResourceName(item.resource_id)].filter(Boolean).join(' · ') || exam?.name || 'Genel çalışma'}</span></div>
+              <div className="plan-row-copy"><strong>{names.title}</strong><span>{names.detail || exam?.name || 'Genel çalışma'}</span></div>
               <div className="plan-row-time"><small className={`plan-kind ${video ? 'is-video' : ''}`}>{video ? 'Video' : exam?.name || 'Ders'}</small><strong>{item.planned_minutes ? planDuration(item.planned_minutes) : '—'}</strong></div>
-              <button type="button" className="plan-delete" onClick={() => void handleDelete(item.id)} aria-label={`${item.title || getSubjectName(item.subject_id)} planını sil`} title="Plan maddesini sil"><Trash2 size={16} /></button>
+              <button type="button" className="plan-delete" onClick={() => void handleDelete(item.id)} aria-label={`${names.title} planını sil`} title="Plan maddesini sil"><Trash2 size={16} /></button>
             </div>
           })}</div>
           <div className="plan-list-footer"><span>{dayItems.length} çalışma</span><span>Günlük hedef <b>{planDuration(dayTotalMin)}</b></span></div>

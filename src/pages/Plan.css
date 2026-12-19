@@ -57,3 +57,8 @@
 .plan-head-date{display:block;margin:0;font-size:13px}
 }
 .plan-row:last-child{border-bottom:0;border-left:3px solid var(--row-color,#e3e9f0)}
+
+/* Day timeline: the day's plan as one band, each part sized by its minutes. */
+.plan-timeline{display:flex;gap:3px;height:34px;margin:16px 24px 4px;border-radius:9px;overflow:hidden}
+.plan-timeline span{display:flex;align-items:center;min-width:6px;padding:0 9px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-basis:0}
+@media(max-width:640px){.plan-timeline{margin:12px 16px 2px;height:28px}.plan-timeline span{font-size:11px;padding:0 6px}}
